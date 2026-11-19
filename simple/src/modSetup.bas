@@ -10,23 +10,25 @@ Public Sub SetupSimple(ByVal path As String)
     Dim wb As Workbook
     Set wb = ThisWorkbook
     Application.DisplayAlerts = False
-    Do While wb.Worksheets.Count < 4
+    Do While wb.Worksheets.Count < 5
         wb.Worksheets.Add After:=wb.Worksheets(wb.Worksheets.Count)
     Loop
-    Do While wb.Worksheets.Count > 4
+    Do While wb.Worksheets.Count > 5
         wb.Worksheets(wb.Worksheets.Count).Delete
     Loop
     wb.Worksheets(1).Name = SH_RSV
     wb.Worksheets(2).Name = SH_GANTT
     wb.Worksheets(3).Name = SH_PGANTT
-    wb.Worksheets(4).Name = SH_SET
+    wb.Worksheets(4).Name = SH_MONTH
+    wb.Worksheets(5).Name = SH_SET
 
     SetupSettings wb.Worksheets(SH_SET)
     wb.Names.Add Name:="炉一覧", RefersTo:="=OFFSET('" & SH_SET & "'!$A$4,0,0,MAX(1,COUNTA('" & SH_SET & "'!$A$4:$A$43)),1)"
     wb.Names.Add Name:="治具一覧", RefersTo:="=OFFSET('" & SH_SET & "'!$E$4,0,0,MAX(1,COUNTA('" & SH_SET & "'!$E$4:$E$43)),1)"
     SetupReserve wb.Worksheets(SH_RSV)
-    SetupGantt wb.Worksheets(SH_GANTT), False
-    SetupGantt wb.Worksheets(SH_PGANTT), True
+    SetupGantt wb.Worksheets(SH_GANTT), 0
+    SetupGantt wb.Worksheets(SH_PGANTT), 1
+    SetupGantt wb.Worksheets(SH_MONTH), 2
 
     wb.Worksheets(SH_RSV).Activate
     wb.SaveAs path, FileFormat:=52
@@ -50,7 +52,7 @@ Private Sub SetupSettings(ByVal ws As Worksheet)
     ws.Columns("E").ColumnWidth = 16
     ws.Columns("F").ColumnWidth = 8
     ws.Columns("G").ColumnWidth = 2
-    ws.Columns("H").ColumnWidth = 10
+    ws.Columns("H").ColumnWidth = 22
     ws.Columns("I").ColumnWidth = 8
     ws.Columns("J").ColumnWidth = 2
     ws.Columns("K").ColumnWidth = 14
@@ -69,9 +71,11 @@ Private Sub SetupSettings(ByVal ws As Worksheet)
     ws.Range("I4:I5").NumberFormatLocal = "h:mm"
     ws.Range("H6").Value = "土日休み"
     ws.Range("I6").Value = "○"
-    ws.Range("H8").Value = "※ 1時間単位。始業・終業は「8:00」のように入れる。"
-    ws.Range("H8").Font.Size = 9
-    ws.Range("H8").Font.Color = RGB(89, 89, 89)
+    ws.Range("H7").Value = "ガントの夜・休日を詰める"
+    ws.Range("I7").Value = "○"
+    ws.Range("H9").Value = "※ 1時間単位。始業・終業は「8:00」のように入れる。"
+    ws.Range("H9").Font.Size = 9
+    ws.Range("H9").Font.Color = RGB(89, 89, 89)
 
     y = Year(Date)
     hol = Array(DateSerial(y, 12, 29), DateSerial(y, 12, 30), DateSerial(y, 12, 31), _
@@ -83,10 +87,10 @@ Private Sub SetupSettings(ByVal ws As Worksheet)
 
     InputFill ws.Range("A4:C43")
     InputFill ws.Range("E4:F43")
-    InputFill ws.Range("I4:I6")
+    InputFill ws.Range("I4:I7")
     InputFill ws.Range("K4:K203")
     ListValidation ws.Range("B4:B43"), "○,×"
-    ListValidation ws.Range("I6"), "○,×"
+    ListValidation ws.Range("I6:I7"), "○,×"
     With ws.Range("F4:F43").Validation
         .Delete
         .Add Type:=xlValidateWholeNumber, AlertStyle:=xlValidAlertStop, Operator:=xlGreaterEqual, Formula1:="1"
@@ -189,31 +193,51 @@ Private Sub SampleRow(ByVal ws As Worksheet, ByVal r As Long, ByVal part As Stri
     ws.Cells(r, C_PRI).Value = pri
 End Sub
 
-'--- ガント（parts = True なら品番ガント）---
-Private Sub SetupGantt(ByVal ws As Worksheet, ByVal parts As Boolean)
-    Dim b As Object
+'--- ガント（kind: 0 = ガント、1 = 品番ガント、2 = 月間）---
+Private Sub SetupGantt(ByVal ws As Worksheet, ByVal kind As Long)
+    Dim x As Double, lc As Long
     ws.Range("A1").Value = "表示開始日"
     ws.Range("A2").Value = "日数"
     ws.Range("B1").NumberFormatLocal = "yyyy/m/d"
-    ws.Range("B2").Value = 14
+    If kind = 2 Then ws.Range("B2").Value = 42 Else ws.Range("B2").Value = 14
     InputFill ws.Range("B1:B2")
     ws.Range("A1:A2").Font.Size = 9
     ws.Columns(1).ColumnWidth = 16
     ws.Columns(2).ColumnWidth = 14
-    ws.Range(ws.Columns(3), ws.Columns(3 + 31 * 24)).ColumnWidth = 2.2
-    ws.Rows("1:2").RowHeight = 16
-    Set b = ws.Buttons.Add(ws.Cells(1, 3).Left + 4, 2, 90, 28)
-    b.Caption = "ガント更新"
-    b.OnAction = "DrawGanttButton"
-    ws.Cells(1, 12).Value = "表示開始日が空欄なら今日から。日数は最大31。［ガント更新］で「ガント」と「品番ガント」の両方を描き直します。"
-    If parts Then
-        ws.Cells(2, 12).Value = "1行＝1品番。塗り＝処理中　斜線＝取出し待ち（夜間など）　灰色＝稼働時間外　赤い縦線＝納期　赤字＝納期遅れ"
+    If kind = 2 Then
+        ws.Range(ws.Columns(3), ws.Columns(3 + 92)).ColumnWidth = 7
+        lc = 10
     Else
-        ws.Cells(2, 12).Value = "塗り＝処理中　斜線＝取出し待ち（夜間など）　灰色＝稼働時間外　赤＝炉の重なり・治具不足　治具は保有数の分だけ行を分け、使っている品番を表示（足りない分は「不足」の行）"
+        ws.Range(ws.Columns(3), ws.Columns(3 + 31 * 24)).ColumnWidth = 2.2
+        lc = 26
     End If
-    ws.Range(ws.Cells(1, 12), ws.Cells(2, 12)).Font.Size = 9
-    ws.Range(ws.Cells(1, 12), ws.Cells(2, 12)).Font.Color = RGB(89, 89, 89)
+    ws.Rows("1:2").RowHeight = 16
+    x = ws.Cells(1, 3).Left + 4
+    AddButton ws, x, 90, "ガント更新", "DrawGanttButton"
+    AddButton ws, x + 96, 56, "← 前週", "PrevWeek"
+    AddButton ws, x + 156, 44, "今日", "GoToday"
+    AddButton ws, x + 204, 56, "次週 →", "NextWeek"
+    Select Case kind
+    Case 0
+        ws.Cells(1, lc).Value = "表示開始日が空欄なら前日から（日数は最大31）。夜・休日を1列に詰めるかは設定シートで切り替え。"
+        ws.Cells(2, lc).Value = "塗り＝処理中　斜線＝取出し待ち　灰色＝稼働時間外（夜・休）　赤＝炉の重なり・治具不足　治具は保有数の分だけ行を分け、使っている品番を表示（足りない分は「不足」の行）"
+    Case 1
+        ws.Cells(1, lc).Value = "表示開始日が空欄なら前日から（日数は最大31）。夜・休日を1列に詰めるかは設定シートで切り替え。"
+        ws.Cells(2, lc).Value = "1行＝1品番。塗り＝処理中　斜線＝取出し待ち　灰色＝稼働時間外（夜・休）　赤い縦線＝納期　赤字＝納期遅れ"
+    Case Else
+        ws.Cells(1, lc).Value = "1列＝1日。表示開始日が空欄なら今週の月曜から（日数は最大92）。"
+        ws.Cells(2, lc).Value = "炉の行＝その日に処理する品番　品番の行＝その日の処理　斜線＝取出し待ちだけの日　赤＝炉の重なり　赤い縦線＝納期　赤字＝納期遅れ"
+    End Select
+    ws.Range(ws.Cells(1, lc), ws.Cells(2, lc)).Font.Size = 9
+    ws.Range(ws.Cells(1, lc), ws.Cells(2, lc)).Font.Color = RGB(89, 89, 89)
     FreezeAt ws, 5, 3
+End Sub
+
+Private Sub AddButton(ByVal ws As Worksheet, ByVal x As Double, ByVal w As Double, ByVal cap As String, ByVal macro As String)
+    Dim b As Object
+    Set b = ws.Buttons.Add(x, 2, w, 28)
+    b.Caption = cap
+    b.OnAction = macro
 End Sub
 
 '--- 共通 ---

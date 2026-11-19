@@ -21,5 +21,5 @@ powershell -ExecutionPolicy Bypass -File build.ps1 -Force
 Excel の「VBA プロジェクト オブジェクト モデルへのアクセスを信頼する」が必要です。
 
 ## 簡易版
-`simple\試作日程_簡易版.xlsm` … テンプレートなし・炉と治具はプルダウン・処理時間は手入力の簡易版（シート4枚、VBA 1モジュール）。
+`simple\試作日程_簡易版.xlsm` … テンプレートなし・炉と治具はプルダウン・処理時間は手入力の簡易版（シート5枚、VBA 1モジュール）。
 詳しくは `simple\README.md`。

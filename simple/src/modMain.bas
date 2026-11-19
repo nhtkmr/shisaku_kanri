@@ -16,6 +16,7 @@ Public Const SH_SET As String = "設定"
 Public Const SH_RSV As String = "予約"
 Public Const SH_GANTT As String = "ガント"
 Public Const SH_PGANTT As String = "品番ガント"
+Public Const SH_MONTH As String = "月間"
 
 ' 設定シート（4行目からデータ）
 Public Const S_ROW0 As Long = 4
@@ -47,6 +48,7 @@ Public Const LOCK_MARK As String = "○"
 Private Const G_ROW0 As Long = 5
 Private Const G_COL0 As Long = 3
 Private Const G_MAXDAYS As Long = 31
+Private Const M_MAXDAYS As Long = 92
 
 Private gQuiet As Boolean
 Private gLastMsg As String
@@ -56,6 +58,9 @@ Private gErr As String
 Private gBase As Date
 Private gSlots As Long
 Private gWork() As Boolean
+Private gSCol() As Long        ' ガントの列の対応表（スロット → 列）
+Private gCHour() As Long       ' 列の時刻（-1 = まとめた列）
+Private gNCol As Long
 
 Private gNF As Long
 Private gFName() As String
@@ -379,12 +384,12 @@ Private Function RowLabel(ByVal i As Long) As String
         RowLabel = (R_ROW0 + i - 1) & "行目"
     End If
 End Function
-
 '==========================================================
-' ガント（1列 = 1時間）
-'   ガント     : 行 = 炉と治具
-'   品番ガント : 行 = 品番（納期の赤線つき）
-'   どちらも B1 = 表示開始日（空欄＝今日）、B2 = 日数
+' ガント
+'   ガント     : 行 = 炉と治具（1列 = 1時間。設定シート I7=○ なら夜・休日を1列に詰める）
+'   品番ガント : 行 = 品番（同上、納期の赤線つき）
+'   月間       : 1列 = 1日、行 = 炉と品番
+'   どのシートも B1 = 表示開始日（空欄なら既定）、B2 = 日数
 '==========================================================
 Public Sub DrawGantt(Optional ByVal show As Boolean = False)
     Dim cur As String
@@ -392,9 +397,10 @@ Public Sub DrawGantt(Optional ByVal show As Boolean = False)
     cur = ActiveSheet.Name
     If Not DrawSheet(SH_GANTT, False) Then Exit Sub
     If Not DrawSheet(SH_PGANTT, True) Then Exit Sub
+    If Not DrawMonth() Then Exit Sub
     If show Then
-        If cur = SH_PGANTT Then
-            ThisWorkbook.Worksheets(SH_PGANTT).Activate
+        If cur = SH_PGANTT Or cur = SH_MONTH Then
+            ThisWorkbook.Worksheets(cur).Activate
         Else
             ThisWorkbook.Worksheets(SH_GANTT).Activate
         End If
@@ -407,23 +413,95 @@ EH:
     Notify "エラー：" & Err.Description, vbCritical
 End Sub
 
+'--- 前後移動ボタン（アクティブなガント系シートの B1 を動かす）---
+Public Sub PrevWeek()
+    ShiftStart -7
+End Sub
+
+Public Sub NextWeek()
+    ShiftStart 7
+End Sub
+
+Public Sub GoToday()
+    Dim ws As Worksheet
+    gSpeed = 0
+    Set ws = GanttSheetOrDefault()
+    ws.Range("B1").ClearContents
+    DrawGantt True
+End Sub
+
+Private Sub ShiftStart(ByVal n As Long)
+    Dim ws As Worksheet
+    gSpeed = 0
+    Set ws = GanttSheetOrDefault()
+    ws.Range("B1").Value = StartDate(ws) + n
+    DrawGantt True
+End Sub
+
+Private Function GanttSheetOrDefault() As Worksheet
+    Dim nm As String
+    nm = ActiveSheet.Name
+    If nm = SH_GANTT Or nm = SH_PGANTT Or nm = SH_MONTH Then
+        Set GanttSheetOrDefault = ThisWorkbook.Worksheets(nm)
+    Else
+        Set GanttSheetOrDefault = ThisWorkbook.Worksheets(SH_GANTT)
+    End If
+End Function
+
+' 表示開始日（B1 が空欄なら、時間ガントは前日、月間は今週の月曜）
+Private Function StartDate(ByVal ws As Worksheet) As Date
+    If IsDateV(ws.Range("B1").Value) Then
+        StartDate = CDate(Int(CDbl(CDate(ws.Range("B1").Value))))
+    ElseIf ws.Name = SH_MONTH Then
+        StartDate = Date - Weekday(Date, vbMonday) + 1
+    Else
+        StartDate = Date - 1
+    End If
+End Function
+
+'--- 列の対応表：スロット（表示開始からの時間）→ 列 ---
+'   compress = True なら、稼働時間は1時間1列、日の中で続く稼働時間外は1列にまとめる
+Private Sub BuildColumns(ByVal s0 As Long, ByVal nC As Long, ByVal compress As Boolean)
+    Dim x As Long, t As Long, col As Long
+    ReDim gSCol(0 To MaxL(nC, 1) - 1)
+    ReDim gCHour(0 To MaxL(nC, 1) - 1)
+    col = -1
+    For x = 0 To nC - 1
+        t = s0 + x
+        If Not compress Or IsWorkTime(t) Or x = 0 Or (t Mod 24 = 0) Then
+            col = col + 1
+        ElseIf IsWorkTime(t - 1) Then
+            col = col + 1
+        End If
+        gSCol(x) = col
+        If IsWorkTime(t) Or Not compress Then
+            gCHour(col) = t Mod 24
+        Else
+            gCHour(col) = -1
+        End If
+    Next x
+    gNCol = col + 1
+End Sub
+
+' スロットのオフセット x（0 〜 nC-1）のシート上の列
+Private Function ColOf(ByVal x As Long) As Long
+    ColOf = G_COL0 + gSCol(x)
+End Function
+
 Private Function DrawSheet(ByVal sheetName As String, ByVal parts As Boolean) As Boolean
-    Dim ws As Worksheet, d0 As Date, days As Long, s0 As Long, nC As Long
-    Dim f As Long, j As Long, i As Long, d As Long, c As Long, x As Long
+    Dim ws As Worksheet, d0 As Date, days As Long, s0 As Long, nC As Long, compress As Boolean
+    Dim f As Long, j As Long, i As Long, d As Long, c As Long, x As Long, lastC As Long
     Dim a As Long, b As Long, r As Long, lastR As Long, v As Long
-    Dim fRow() As Long, jRow() As Long, fc() As Long, hrs() As Variant
-    Dim pRow As Object, nm As String, lbl As String, late As Boolean
-    Dim jN() As Long, lanes() As String, sp As Variant, k As Long, rr As Long
+    Dim fRow() As Long, jRow() As Long, fc() As Long
+    Dim pRow As Object, nm As String, lbl As String, late As Boolean, isWork As Boolean
+    Dim jN() As Long, lanes() As String, sp As Variant, k As Long, rr As Long, t As Long
 
     Set ws = ThisWorkbook.Worksheets(sheetName)
-    If IsDateV(ws.Range("B1").Value) Then
-        d0 = CDate(Int(CDbl(CDate(ws.Range("B1").Value))))
-    Else
-        d0 = Date
-    End If
+    d0 = StartDate(ws)
     days = CLng(NzNum(ws.Range("B2").Value, 14))
     If days < 1 Then days = 1
     If days > G_MAXDAYS Then days = G_MAXDAYS
+    compress = (NzStr(ThisWorkbook.Worksheets(SH_SET).Range("I7").Value) <> "×")
     If Not LoadSettings(d0) Then
         Notify gErr, vbExclamation
         Exit Function
@@ -432,31 +510,51 @@ Private Function DrawSheet(ByVal sheetName As String, ByVal parts As Boolean) As
     s0 = SlotFloor(d0)
     nC = days * 24
     If s0 + nC > gSlots Then nC = gSlots - s0
+    BuildColumns s0, nC, compress
+    lastC = G_COL0 + gNCol - 1
 
     SpeedOn
     ws.Range(ws.Rows(3), ws.Rows(ws.Rows.Count)).Clear
     ws.Range(ws.Columns(G_COL0), ws.Columns(G_COL0 + G_MAXDAYS * 24)).ColumnWidth = 2.2
 
-    '--- 見出し ---
+    '--- 見出し（日付・時刻）---
     For d = 0 To days - 1
-        c = G_COL0 + d * 24
-        With ws.Range(ws.Cells(3, c), ws.Cells(3, c + 23))
-            .Merge
-            .Value = d0 + d
-            .NumberFormatLocal = "m/d(aaa)"
-            .HorizontalAlignment = xlCenter
-            .Font.Bold = True
-            If Not DayHasWork(s0 + d * 24) Then .Interior.Color = RGB(252, 228, 214)
-        End With
+        If d * 24 < nC Then
+            a = ColOf(d * 24)
+            b = ColOf(MinL(d * 24 + 23, nC - 1))
+            isWork = DayHasWork(s0 + d * 24)
+            With ws.Range(ws.Cells(3, a), ws.Cells(3, b))
+                .Merge
+                .Value = d0 + d
+                If a = b Then .NumberFormatLocal = "d(aaa)" Else .NumberFormatLocal = "m/d(aaa)"
+                .HorizontalAlignment = xlCenter
+                .ShrinkToFit = True
+                .Font.Bold = True
+                If Not isWork Then .Interior.Color = RGB(252, 228, 214)
+            End With
+        End If
     Next d
-    ReDim hrs(1 To 1, 1 To nC)
-    For x = 0 To nC - 1
-        hrs(1, x + 1) = x Mod 24
-    Next x
-    With ws.Range(ws.Cells(4, G_COL0), ws.Cells(4, G_COL0 + nC - 1))
-        .Value = hrs
+    For c = 0 To gNCol - 1
+        With ws.Cells(4, G_COL0 + c)
+            If gCHour(c) >= 0 Then
+                .Value = gCHour(c)
+            Else
+                ' まとめた列：その日に稼働があれば「夜」、なければ「休」
+                t = s0 + FirstSlotOfCol(c, nC)
+                If DayHasWork(t - (t Mod 24)) Then
+                    .Value = "夜"
+                    ws.Columns(G_COL0 + c).ColumnWidth = 1.6
+                Else
+                    .Value = "休"
+                    ws.Columns(G_COL0 + c).ColumnWidth = 4.5
+                End If
+            End If
+        End With
+    Next c
+    With ws.Range(ws.Cells(4, G_COL0), ws.Cells(4, lastC))
         .Font.Size = 6
         .HorizontalAlignment = xlCenter
+        .ShrinkToFit = True
         .Interior.Color = RGB(242, 242, 242)
     End With
     If parts Then ws.Cells(3, 1).Value = "品番" Else ws.Cells(3, 1).Value = "炉 / 治具"
@@ -506,7 +604,7 @@ Private Function DrawSheet(ByVal sheetName As String, ByVal parts As Boolean) As
         Next j
     End If
     lastR = MaxL(r - 1, G_ROW0)
-    With ws.Range(ws.Cells(G_ROW0, 1), ws.Cells(lastR, G_COL0 + nC - 1))
+    With ws.Range(ws.Cells(G_ROW0, 1), ws.Cells(lastR, lastC))
         .Font.Size = 7
         .RowHeight = 18
         .VerticalAlignment = xlCenter
@@ -514,7 +612,7 @@ Private Function DrawSheet(ByVal sheetName As String, ByVal parts As Boolean) As
     ws.Range(ws.Cells(G_ROW0, 1), ws.Cells(lastR, 2)).Font.Size = 9
     If Not parts Then
         For j = 1 To gNJ
-            With ws.Range(ws.Cells(jRow(j), 1), ws.Cells(jRow(j), G_COL0 + nC - 1)).Borders(xlEdgeTop)
+            With ws.Range(ws.Cells(jRow(j), 1), ws.Cells(jRow(j), lastC)).Borders(xlEdgeTop)
                 .LineStyle = xlContinuous
                 If j = 1 Then .Weight = xlMedium Else .Weight = xlThin
                 .Color = RGB(128, 128, 128)
@@ -522,18 +620,18 @@ Private Function DrawSheet(ByVal sheetName As String, ByVal parts As Boolean) As
         Next j
     End If
 
-    '--- 稼働時間外（灰色）---
-    x = 0
-    Do While x < nC
-        If Not IsWorkTime(s0 + x) Then
-            a = x
-            Do While x < nC
-                If IsWorkTime(s0 + x) Then Exit Do
-                x = x + 1
+    '--- 稼働時間外の列（灰色）---
+    c = 0
+    Do While c < gNCol
+        If gCHour(c) < 0 Or Not IsWorkTime(s0 + FirstSlotOfCol(c, nC)) Then
+            a = c
+            Do While c < gNCol
+                If gCHour(c) >= 0 And IsWorkTime(s0 + FirstSlotOfCol(c, nC)) Then Exit Do
+                c = c + 1
             Loop
-            ws.Range(ws.Cells(G_ROW0, G_COL0 + a), ws.Cells(lastR, G_COL0 + x - 1)).Interior.Color = RGB(230, 230, 230)
+            ws.Range(ws.Cells(G_ROW0, G_COL0 + a), ws.Cells(lastR, G_COL0 + c - 1)).Interior.Color = RGB(230, 230, 230)
         Else
-            x = x + 1
+            c = c + 1
         End If
     Loop
 
@@ -553,7 +651,7 @@ Private Function DrawSheet(ByVal sheetName As String, ByVal parts As Boolean) As
         '--- 使用不可の炉 ---
         For f = 1 To gNF
             If Not gFOK(f) Then
-                With ws.Range(ws.Cells(fRow(f), G_COL0), ws.Cells(fRow(f), G_COL0 + nC - 1)).Interior
+                With ws.Range(ws.Cells(fRow(f), G_COL0), ws.Cells(fRow(f), lastC)).Interior
                     .Color = RGB(166, 166, 166)
                     .Pattern = xlPatternLightUp
                     .PatternColor = RGB(89, 89, 89)
@@ -585,12 +683,13 @@ Private Function DrawSheet(ByVal sheetName As String, ByVal parts As Boolean) As
                         If fc(f, x) <= 1 Then Exit Do
                         x = x + 1
                     Loop
-                    With ws.Range(ws.Cells(fRow(f), G_COL0 + a), ws.Cells(fRow(f), G_COL0 + x - 1))
+                    With ws.Range(ws.Cells(fRow(f), ColOf(a)), ws.Cells(fRow(f), ColOf(x - 1)))
+                        .Interior.Pattern = xlSolid
                         .Interior.Color = RGB(255, 0, 0)
                         .Font.Color = RGB(255, 255, 255)
                         .Font.Bold = True
                     End With
-                    ws.Cells(fRow(f), G_COL0 + a).Value = "重複!"
+                    ws.Cells(fRow(f), ColOf(a)).Value = "重複!"
                 Else
                     x = x + 1
                 End If
@@ -610,7 +709,7 @@ Private Function DrawSheet(ByVal sheetName As String, ByVal parts As Boolean) As
                         a = MaxL(gS(i), s0) - s0
                         b = MinL(gRel(i), s0 + nC) - s0 - 1
                         If a <= b Then
-                            With ws.Range(ws.Cells(rr, G_COL0 + a), ws.Cells(rr, G_COL0 + b))
+                            With ws.Range(ws.Cells(rr, ColOf(a)), ws.Cells(rr, ColOf(b)))
                                 .Interior.Pattern = xlSolid
                                 .Interior.Color = RGB(255, 0, 0)
                                 .Font.Color = RGB(255, 255, 255)
@@ -625,13 +724,14 @@ Private Function DrawSheet(ByVal sheetName As String, ByVal parts As Boolean) As
 
     '--- 日の区切り・横線 ---
     For d = 0 To days - 1
-        c = G_COL0 + d * 24
-        With ws.Range(ws.Cells(3, c), ws.Cells(lastR, c)).Borders(xlEdgeLeft)
-            .LineStyle = xlContinuous
-            .Color = RGB(128, 128, 128)
-        End With
+        If d * 24 < nC Then
+            With ws.Range(ws.Cells(3, ColOf(d * 24)), ws.Cells(lastR, ColOf(d * 24))).Borders(xlEdgeLeft)
+                .LineStyle = xlContinuous
+                .Color = RGB(128, 128, 128)
+            End With
+        End If
     Next d
-    With ws.Range(ws.Cells(G_ROW0, 1), ws.Cells(lastR, G_COL0 + nC - 1)).Borders(xlInsideHorizontal)
+    With ws.Range(ws.Cells(G_ROW0, 1), ws.Cells(lastR, lastC)).Borders(xlInsideHorizontal)
         .LineStyle = xlContinuous
         .Color = RGB(200, 200, 200)
     End With
@@ -643,7 +743,7 @@ Private Function DrawSheet(ByVal sheetName As String, ByVal parts As Boolean) As
             If nm <> "" And IsDateV(gV(i, C_DUE)) Then
                 x = DueSlot(i) - s0
                 If x > 0 And x <= nC Then
-                    With ws.Cells(pRow(nm), G_COL0 + x - 1).Borders(xlEdgeRight)
+                    With ws.Cells(pRow(nm), ColOf(x - 1)).Borders(xlEdgeRight)
                         .LineStyle = xlContinuous
                         .Color = RGB(192, 0, 0)
                         .Weight = xlThick
@@ -656,7 +756,7 @@ Private Function DrawSheet(ByVal sheetName As String, ByVal parts As Boolean) As
     '--- 現在時刻 ---
     x = Int((CDbl(Now) - CDbl(gBase)) * 24) - s0
     If x >= 0 And x < nC Then
-        With ws.Range(ws.Cells(4, G_COL0 + x), ws.Cells(lastR, G_COL0 + x)).Borders(xlEdgeLeft)
+        With ws.Range(ws.Cells(4, ColOf(x)), ws.Cells(lastR, ColOf(x))).Borders(xlEdgeLeft)
             .LineStyle = xlContinuous
             .Color = RGB(255, 0, 0)
             .Weight = xlMedium
@@ -665,6 +765,243 @@ Private Function DrawSheet(ByVal sheetName As String, ByVal parts As Boolean) As
 
     SpeedOff
     DrawSheet = True
+End Function
+
+' 列 c に入っている最初のスロット（表示開始からのオフセット）
+Private Function FirstSlotOfCol(ByVal c As Long, ByVal nC As Long) As Long
+    Dim lo As Long, hi As Long, m As Long
+    ' gSCol は単調増加なので二分探索
+    lo = 0
+    hi = nC - 1
+    Do While lo < hi
+        m = (lo + hi) \ 2
+        If gSCol(m) < c Then lo = m + 1 Else hi = m
+    Loop
+    FirstSlotOfCol = lo
+End Function
+
+'==========================================================
+' 月間ガント（1列 = 1日）
+'==========================================================
+Private Function DrawMonth() As Boolean
+    Dim ws As Worksheet, d0 As Date, days As Long, s0 As Long, ds As Long, de As Long
+    Dim f As Long, i As Long, k As Long, d As Long, c As Long, r As Long, lastR As Long
+    Dim pRow As Object, nm As String, txt As String, first As Long, nProc As Long, nWait As Long
+    Dim clash As Boolean, late As Boolean, lastC As Long, dd As Date
+    Dim hit() As Long, nh As Long, a As Long, b As Long
+
+    Set ws = ThisWorkbook.Worksheets(SH_MONTH)
+    d0 = StartDate(ws)
+    days = CLng(NzNum(ws.Range("B2").Value, 42))
+    If days < 1 Then days = 1
+    If days > M_MAXDAYS Then days = M_MAXDAYS
+    If Not LoadSettings(d0) Then
+        Notify gErr, vbExclamation
+        Exit Function
+    End If
+    RegisterStarts False
+    s0 = SlotFloor(d0)
+    If s0 + days * 24 > gSlots Then days = (gSlots - s0) \ 24
+    lastC = G_COL0 + days - 1
+
+    SpeedOn
+    ws.Range(ws.Rows(3), ws.Rows(ws.Rows.Count)).Clear
+    ws.Range(ws.Columns(G_COL0), ws.Columns(G_COL0 + M_MAXDAYS)).ColumnWidth = 7
+
+    '--- 見出し ---
+    For d = 0 To days - 1
+        dd = d0 + d
+        ws.Cells(3, G_COL0 + d).Value = dd
+        ws.Cells(4, G_COL0 + d).Value = Format(dd, "aaa")
+        If Not DayHasWork(s0 + d * 24) Then
+            ws.Range(ws.Cells(3, G_COL0 + d), ws.Cells(4, G_COL0 + d)).Interior.Color = RGB(252, 228, 214)
+        End If
+    Next d
+    With ws.Range(ws.Cells(3, G_COL0), ws.Cells(3, lastC))
+        .NumberFormatLocal = "m/d"
+        .Font.Bold = True
+    End With
+    With ws.Range(ws.Cells(3, G_COL0), ws.Cells(4, lastC))
+        .HorizontalAlignment = xlCenter
+        .Font.Size = 9
+    End With
+    ws.Range(ws.Cells(4, G_COL0), ws.Cells(4, lastC)).Interior.Color = RGB(242, 242, 242)
+    ws.Cells(3, 1).Value = "炉 / 品番"
+    ws.Cells(4, 1).Value = "（1列＝1日）"
+    ws.Cells(4, 1).Font.Size = 8
+
+    '--- 行 ---
+    r = G_ROW0
+    For f = 1 To gNF
+        ws.Cells(r + f - 1, 1).Value = gFName(f)
+        If gFOK(f) Then ws.Cells(r + f - 1, 2).Value = "炉" Else ws.Cells(r + f - 1, 2).Value = "炉（使用不可）"
+    Next f
+    r = r + gNF
+    Set pRow = CreateObject("Scripting.Dictionary")
+    For i = 1 To gN
+        nm = NzStr(gV(i, C_PART))
+        If nm <> "" Then
+            If Not pRow.Exists(nm) Then
+                pRow(nm) = r
+                ws.Cells(r, 1).Value = nm
+                ws.Cells(r, 2).Value = PartNote(nm)
+                r = r + 1
+            End If
+        End If
+    Next i
+    lastR = MaxL(r - 1, G_ROW0)
+    With ws.Range(ws.Cells(G_ROW0, 1), ws.Cells(lastR, lastC))
+        .Font.Size = 7
+        .RowHeight = 18
+        .VerticalAlignment = xlCenter
+    End With
+    ws.Range(ws.Cells(G_ROW0, 1), ws.Cells(lastR, 2)).Font.Size = 9
+    If pRow.Count > 0 Then
+        ws.Range(ws.Cells(G_ROW0 + gNF, 1), ws.Cells(G_ROW0 + gNF, lastC)).Borders(xlEdgeTop).Weight = xlMedium
+    End If
+
+    '--- 休日の列 ---
+    For d = 0 To days - 1
+        If Not DayHasWork(s0 + d * 24) Then
+            ws.Range(ws.Cells(G_ROW0, G_COL0 + d), ws.Cells(lastR, G_COL0 + d)).Interior.Color = RGB(230, 230, 230)
+        End If
+    Next d
+
+    ReDim hit(1 To MaxL(gN, 1))
+    For d = 0 To days - 1
+        ds = s0 + d * 24
+        de = ds + 24
+        c = G_COL0 + d
+
+        '--- 炉の行：その日に処理がかかる予約の品番 ---
+        For f = 1 To gNF
+            nh = 0
+            nProc = 0
+            nWait = 0
+            For i = 1 To gN
+                If gS(i) >= 0 And gF(i) = f And gS(i) < de And gRel(i) > ds Then
+                    nh = nh + 1
+                    hit(nh) = i
+                    If gS(i) < de And gS(i) + gH(i) > ds Then nProc = nProc + 1 Else nWait = nWait + 1
+                End If
+            Next i
+            If nh > 0 Then
+                txt = ""
+                first = 0
+                For k = 1 To nh
+                    i = hit(k)
+                    If gS(i) + gH(i) > ds Then
+                        If first = 0 Then first = i
+                        If InStr(1, "/" & txt & "/", "/" & NzStr(gV(i, C_PART)) & "/") = 0 Then
+                            If txt = "" Then txt = NzStr(gV(i, C_PART)) Else txt = txt & "/" & NzStr(gV(i, C_PART))
+                        End If
+                    End If
+                Next k
+                ' 同じ炉で時間が重なっていないか
+                clash = False
+                For a = 1 To nh - 1
+                    For b = a + 1 To nh
+                        If gS(hit(a)) < gRel(hit(b)) And gS(hit(b)) < gRel(hit(a)) Then clash = True
+                    Next b
+                Next a
+                With ws.Cells(G_ROW0 + f - 1, c)
+                    If first > 0 Then
+                        .Value = txt
+                        .Interior.Pattern = xlSolid
+                        .Interior.Color = RowColor(first)
+                    Else
+                        ' 取出し待ちだけ
+                        .Interior.Color = Lighten(RowColor(hit(1)), 0.7)
+                        .Interior.Pattern = xlPatternLightUp
+                        .Interior.PatternColor = RowColor(hit(1))
+                    End If
+                    If clash Then
+                        .Interior.Pattern = xlSolid
+                        .Interior.Color = RGB(255, 0, 0)
+                        .Font.Color = RGB(255, 255, 255)
+                        .Font.Bold = True
+                        If .Value = "" Then .Value = "重複!"
+                    End If
+                End With
+            End If
+        Next f
+
+        '--- 品番の行：その日の処理名 ---
+        For i = 1 To gN
+            nm = NzStr(gV(i, C_PART))
+            If gS(i) >= 0 And nm <> "" And gS(i) < de And gRel(i) > ds Then
+                With ws.Cells(pRow(nm), c)
+                    late = False
+                    If IsDateV(gV(i, C_DUE)) Then late = (gRel(i) > DueSlot(i))
+                    If gS(i) + gH(i) > ds Then
+                        txt = NzStr(gV(i, C_PROC))
+                        If .Value <> "" Then
+                            If InStr(1, "/" & .Value & "/", "/" & txt & "/") = 0 Then txt = .Value & "/" & txt Else txt = .Value
+                        End If
+                        .Value = txt
+                        .Interior.Pattern = xlSolid
+                        .Interior.Color = RowColor(i)
+                    ElseIf .Value = "" Then
+                        .Interior.Color = Lighten(RowColor(i), 0.7)
+                        .Interior.Pattern = xlPatternLightUp
+                        .Interior.PatternColor = RowColor(i)
+                    End If
+                    If late Then
+                        .Font.Color = RGB(192, 0, 0)
+                        .Font.Bold = True
+                    End If
+                End With
+            End If
+        Next i
+    Next d
+
+    '--- 週の区切り（月曜）・横線 ---
+    For d = 0 To days - 1
+        If Weekday(d0 + d, vbMonday) = 1 Then
+            With ws.Range(ws.Cells(3, G_COL0 + d), ws.Cells(lastR, G_COL0 + d)).Borders(xlEdgeLeft)
+                .LineStyle = xlContinuous
+                .Weight = xlMedium
+                .Color = RGB(128, 128, 128)
+            End With
+        End If
+    Next d
+    With ws.Range(ws.Cells(G_ROW0, 1), ws.Cells(lastR, lastC)).Borders(xlInsideHorizontal)
+        .LineStyle = xlContinuous
+        .Color = RGB(200, 200, 200)
+    End With
+    With ws.Range(ws.Cells(G_ROW0, G_COL0), ws.Cells(lastR, lastC)).Borders(xlInsideVertical)
+        .LineStyle = xlContinuous
+        .Color = RGB(220, 220, 220)
+    End With
+
+    '--- 納期（品番の行、納期日の右に赤い太線）---
+    For i = 1 To gN
+        nm = NzStr(gV(i, C_PART))
+        If nm <> "" And IsDateV(gV(i, C_DUE)) Then
+            d = CLng(Int(CDbl(CDate(gV(i, C_DUE))))) - CLng(CDbl(d0))
+            If d >= 0 And d < days Then
+                With ws.Cells(pRow(nm), G_COL0 + d).Borders(xlEdgeRight)
+                    .LineStyle = xlContinuous
+                    .Color = RGB(192, 0, 0)
+                    .Weight = xlThick
+                End With
+            End If
+        End If
+    Next i
+
+    '--- 今日 ---
+    d = CLng(Date) - CLng(CDbl(d0))
+    If d >= 0 And d < days Then
+        With ws.Range(ws.Cells(3, G_COL0 + d), ws.Cells(lastR, G_COL0 + d))
+            .Borders(xlEdgeLeft).Color = RGB(255, 0, 0)
+            .Borders(xlEdgeLeft).Weight = xlMedium
+            .Borders(xlEdgeRight).Color = RGB(255, 0, 0)
+            .Borders(xlEdgeRight).Weight = xlMedium
+        End With
+    End If
+
+    SpeedOff
+    DrawMonth = True
 End Function
 
 ' 治具のレーン割り当て
@@ -747,12 +1084,15 @@ Private Sub PaintBar(ByVal ws As Worksheet, ByVal row As Long, ByVal i As Long, 
     a = MaxL(gS(i), s0) - s0
     b = MinL(e, s0 + nC) - s0 - 1
     If a <= b Then
-        ws.Range(ws.Cells(row, G_COL0 + a), ws.Cells(row, G_COL0 + b)).Interior.Color = col
+        With ws.Range(ws.Cells(row, ColOf(a)), ws.Cells(row, ColOf(b))).Interior
+            .Pattern = xlSolid
+            .Color = col
+        End With
     End If
     a = MaxL(e, s0) - s0
     b = MinL(gRel(i), s0 + nC) - s0 - 1
     If a <= b Then
-        With ws.Range(ws.Cells(row, G_COL0 + a), ws.Cells(row, G_COL0 + b)).Interior
+        With ws.Range(ws.Cells(row, ColOf(a)), ws.Cells(row, ColOf(b))).Interior
             .Color = Lighten(col, 0.7)
             .Pattern = xlPatternLightUp
             .PatternColor = col
@@ -761,7 +1101,7 @@ Private Sub PaintBar(ByVal ws As Worksheet, ByVal row As Long, ByVal i As Long, 
     a = MaxL(gS(i), s0) - s0
     b = MinL(gRel(i), s0 + nC) - s0 - 1
     If a <= b Then
-        With ws.Cells(row, G_COL0 + a)
+        With ws.Cells(row, ColOf(a))
             .Value = lbl
             If IsLocked(i) Then .Font.Bold = True
             If warn Then
@@ -881,7 +1221,7 @@ Private Function LoadSettings(Optional ByVal extra As Variant) As Boolean
         If IsDateV(extra) Then
             x = CDbl(CDate(extra))
             If x < minD Then minD = x
-            If x + G_MAXDAYS > maxD Then maxD = x + G_MAXDAYS
+            If x + M_MAXDAYS > maxD Then maxD = x + M_MAXDAYS
         End If
     End If
     For i = 1 To gN

@@ -85,7 +85,19 @@ td.ng{background:var(--ng-soft);color:var(--ng)}
 .rule span{font-size:13.5px;color:var(--muted)}
 
 /* ガント */
-.gantt{display:grid;grid-template-columns:120px repeat(96,minmax(8px,1fr));font-size:11px;min-width:900px}
+.gantt{display:grid;font-size:11px;min-width:760px}
+.gantt .hr{font-size:9px;color:var(--muted);text-align:center;border-bottom:1px solid var(--line);font-family:var(--f-mono)}
+.b8{background:#c86b98}
+.month{display:grid;grid-template-columns:120px repeat(21,minmax(34px,1fr));font-size:10.5px;min-width:900px}
+.month .lbl{padding:3px 8px;border-bottom:1px solid var(--line);white-space:nowrap;font-family:var(--f-mono)}
+.month .mh{white-space:pre-line;line-height:1.25;font-size:10px;text-align:center;font-weight:700;border-bottom:1px solid var(--line);padding:3px 0;font-family:var(--f-mono)}
+.month .mc{border-bottom:1px solid var(--line);border-left:1px solid var(--line);height:24px;padding:0 3px;overflow:hidden;white-space:nowrap;line-height:24px;color:#fff;font-size:10px}
+.month .mon{border-left:2px solid var(--muted)}
+.month .today{box-shadow:inset 2px 0 0 var(--ng),inset -2px 0 0 var(--ng)}
+.month .duec{box-shadow:inset -3px 0 0 var(--ng)}
+.month .latec{color:var(--ng);font-weight:700;background-clip:padding-box;text-shadow:0 0 2px #fff}
+.navbtn{display:inline-flex;gap:6px;flex-wrap:wrap}
+.navbtn span{font-size:12px;border:1px solid var(--line);border-radius:4px;padding:2px 8px;background:var(--surface);color:var(--text)}
 .gantt .lbl{padding:3px 8px;border-bottom:1px solid var(--line);white-space:nowrap;font-family:var(--f-mono)}
 .gantt .hd{grid-column:span 24;text-align:center;font-weight:700;border-bottom:1px solid var(--line);border-left:1px solid var(--muted);padding:3px 0}
 .gantt .cell{border-bottom:1px solid var(--line);height:24px}
@@ -128,7 +140,7 @@ ol.build span{color:var(--muted);font-size:13px}
     <div><b>テンプレートなし</b><span>工程の流れは登録しない。1行＝熱処理1回。前後の作業は着手可能日で調整する。</span></div>
     <div><b>炉・治具はプルダウン</b><span>設定シートに登録したものだけ選べる。炉の自動選択はしない。</span></div>
     <div><b>処理時間は手入力</b><span>段取りや昇温を含めた炉の占有時間（h）をそのまま入れる。</span></div>
-    <div><b>シート4枚・VBAは1モジュール</b><span>設定／予約／ガント／品番ガント。マクロは「自動割付」「チェック」「ガント更新」の3つだけ。</span></div>
+    <div><b>シート5枚・VBAは1モジュール</b><span>設定／予約／ガント／品番ガント／月間。主なボタンは「自動割付」「チェック」「ガント更新」と、ガントの表示を動かす「← 前週」「今日」「次週 →」。</span></div>
   </div>
 </section>
 
@@ -157,6 +169,7 @@ ol.build span{color:var(--muted);font-size:13px}
           <tr><td>終業</td><td class="in mono">17:00</td></tr>
           <tr><td>休日</td><td class="in">土日＋下の日付一覧</td></tr>
           <tr><td>休日一覧</td><td class="in mono">12/29, 12/30, 12/31 …</td></tr>
+          <tr><td>ガントの夜・休日を詰める</td><td class="in c">○</td></tr>
         </table></div></div>
       </div>
     </div>
@@ -175,7 +188,8 @@ ol.build span{color:var(--muted);font-size:13px}
     </div>
 
     <div class="sheet">
-      <div class="sheet-head"><span class="tab">ガント</span><b>1列＝1時間、行＝炉と治具</b><span>塗り＝処理中、斜線＝取出し待ち、灰色＝稼働時間外、赤＝炉の重なり・治具不足</span></div>
+      <div class="sheet-head"><span class="tab">ガント</span><b>稼働時間は1列＝1時間、夜・休日は1列に詰める、行＝炉と治具</b><span>塗り＝処理中、斜線＝取出し待ち、灰色＝夜・休日、赤＝炉の重なり・治具不足</span></div>
+      <div class="legend"><span class="navbtn"><span>ガント更新</span><span>← 前週</span><span>今日</span><span>次週 →</span></span><span>表示開始日が空欄なら前日から。前週・次週で7日ずつ動く</span></div>
       <div class="scroll" style="padding:12px 16px">
         <div class="gantt" id="gantt"></div>
       </div>
@@ -183,11 +197,19 @@ ol.build span{color:var(--muted);font-size:13px}
     </div>
 
     <div class="sheet">
-      <div class="sheet-head"><span class="tab">品番ガント</span><b>1行＝1品番</b><span>塗り＝処理中、斜線＝取出し待ち、灰色＝稼働時間外、赤い縦線＝納期、赤枠＝納期遅れ</span></div>
+      <div class="sheet-head"><span class="tab">品番ガント</span><b>1行＝1品番（夜・休日は詰める）</b><span>塗り＝処理中、斜線＝取出し待ち、灰色＝夜・休日、赤い縦線＝納期、赤枠＝納期遅れ</span></div>
       <div class="scroll" style="padding:12px 16px">
         <div class="gantt" id="pgantt"></div>
       </div>
-      <div class="legend"><span>同じ品番の焼入れ→焼戻しが1行に並ぶので、前後の順番と間隔が見える</span><span>B列に予約の件数と一番早い納期</span><span>［ガント更新］で2枚とも描き直す。表示開始日・日数は各シートの B1・B2</span></div>
+      <div class="legend"><span>同じ品番の焼入れ→焼戻しが1行に並ぶので、前後の順番と間隔が見える</span><span>B列に予約の件数と一番早い納期</span><span>［ガント更新］で3枚とも描き直す。表示開始日・日数は各シートの B1・B2</span></div>
+    </div>
+
+    <div class="sheet">
+      <div class="sheet-head"><span class="tab">月間</span><b>1列＝1日、行＝炉と品番</b><span>長い期間の見通し用（最大92日）。炉の行＝その日に処理する品番、品番の行＝その日の処理</span></div>
+      <div class="scroll" style="padding:12px 16px">
+        <div class="month" id="month"></div>
+      </div>
+      <div class="legend"><span>斜線＝取出し待ちだけの日</span><span>赤＝同じ炉の重なり</span><span>赤い縦線＝納期</span><span>赤字＝納期遅れ</span><span>赤枠の列＝今日</span><span>太い縦線＝週の区切り（月曜）</span><span>表示開始日が空欄なら今週の月曜から</span></div>
     </div>
 
   </div>
@@ -199,7 +221,7 @@ ol.build span{color:var(--muted);font-size:13px}
     <div><b>登録</b><span>設定シートに炉・治具・保有数・稼働時間・休日を書く（最初だけ）</span></div>
     <div><b>入力</b><span>予約シートに品番・炉・治具・処理時間・着手可能日・納期・優先度を書く</span></div>
     <div><b>自動割付</b><span>ロックしていない行の開始・終了が埋まる</span></div>
-    <div><b>確認・手直し</b><span>ガントで炉の混み具合、品番ガントで工程の順番と納期を見る。直したい行は開始を書き換えてロックに○</span></div>
+    <div><b>確認・手直し</b><span>月間で先の見通し、ガントで炉の混み具合、品番ガントで工程の順番と納期を見る。直したい行は開始を書き換えてロックに○</span></div>
     <div><b>チェック</b><span>重なり・治具不足・時間外・納期遅れがチェック列に出る</span></div>
   </div>
 </section>
@@ -297,7 +319,8 @@ ol.build span{color:var(--muted);font-size:13px}
         <code>Mark(行, s)</code><span>炉と治具を「使用中」に登録</span>
         <code>AutoSchedule</code><span>【ボタン】ロック行の登録 → 並べ替え → 1行ずつ枠さがし → 書き戻し</span>
         <code>CheckAll</code><span>【ボタン】全行を登録しながら重なり・不足・遅れを判定し、チェック列に書く</span>
-        <code>DrawGantt</code><span>【ボタン】ガント（炉と、治具ごとに使っている品番）と品番ガント（品番ごと・納期線）の2枚を塗り直す</span>
+        <code>DrawGantt</code><span>【ボタン】ガント（炉と、治具ごとに使っている品番）・品番ガント（品番ごと・納期線）・月間（1列＝1日）の3枚を塗り直す。夜・休日は BuildColumns で1列に詰める</span>
+        <code>PrevWeek / NextWeek / GoToday</code><span>【ボタン】表示開始日を7日ずつ動かす／前日に戻す</span>
       </div>
     </div>
     <div class="card">
@@ -323,7 +346,7 @@ ol.build span{color:var(--muted);font-size:13px}
     <tr><td>時間</td><td>テンプレの時間＋炉ごとの段取り時間</td><td>処理時間を手入力（段取り込み）</td></tr>
     <tr><td>治具</td><td>複数種類・使用後の待ち時間あり</td><td>1行1種類・個数のみ（待ち時間なし）</td></tr>
     <tr><td>カレンダー</td><td>日ごとの表＋炉停止の表</td><td>始業・終業・休日一覧だけ（炉停止は使用可否を×にする）</td></tr>
-    <tr><td>シート / VBA</td><td>10シート / 10モジュール</td><td>4シート / 1モジュール</td></tr>
+    <tr><td>シート / VBA</td><td>10シート / 10モジュール</td><td>5シート / 1モジュール</td></tr>
     <tr><td>依頼の受付</td><td>依頼票の取り込み、閲覧用ファイル出力、空き検索</td><td>なし（予約シートに直接書く）</td></tr>
   </table></div>
   <p class="foot">足りなくなったら、炉の自動選択 → 治具の待ち時間 → 工程テンプレ の順に今の版の機能を戻していけます。</p>
@@ -332,43 +355,84 @@ ol.build span{color:var(--muted);font-size:13px}
 </div>
 
 <script>
-// ガントの見本（4日分 = 96列、11/20金〜11/23月）。灰色は8:00〜17:00以外と土日
+// ガントの見本（11/20金〜11/23月）。稼働8:00〜17:00は1時間1列、夜と土日は1列に詰める
 (function(){
   var N=96, W='bwait';
-  function off(h){var d=Math.floor(h/24),hr=h%24;return d===1||d===2||hr<8||hr>=17;}
+  function work(h){var d=Math.floor(h/24),hr=h%24;return !(d===1||d===2)&&hr>=8&&hr<17;}
+  // 時間 → 列（Excel の BuildColumns と同じ考え方）
+  var col=[], kind=[], c=-1;
+  for(var h=0;h<N;h++){
+    if(work(h)||h%24===0||work(h-1)){c++;kind[c]=work(h)?(h%24):(work(h-(h%24)+8)?'夜':'休');}
+    col[h]=c;
+  }
+  var NC=c+1;
+  var tmpl='120px '+kind.map(function(k){return k==='夜'?'10px':k==='休'?'44px':'minmax(12px,1fr)';}).join(' ');
   function draw(id,rows){
     var g=document.getElementById(id); if(!g) return;
+    g.style.gridTemplateColumns=tmpl;
     function el(cls,txt,style){var d=document.createElement('div');d.className=cls;if(txt)d.textContent=txt;if(style)d.setAttribute('style',style);g.appendChild(d);return d;}
     el('lbl','','grid-row:1');
-    ['11/20(金)','11/21(土)','11/22(日)','11/23(月)'].forEach(function(t,i){el('hd'+(i===1||i===2?' we':''),t,'grid-row:1');});
+    ['11/20(金)','21(土)','22(日)','11/23(月)'].forEach(function(t,i){
+      el('hd'+(i===1||i===2?' we':''),t,'grid-row:1;grid-column:'+(col[i*24]+2)+' / '+(col[i*24+23]+3));
+    });
+    el('lbl','','grid-row:2');
+    kind.forEach(function(k,ci){el('hr',String(k),'grid-row:2;grid-column:'+(ci+2));});
     rows.forEach(function(r,ri){
-      var gr='grid-row:'+(ri+2);
+      var gr='grid-row:'+(ri+3);
       el('lbl',r.n,gr+(r.top?';border-top:1px solid var(--muted)':''));
-      for(var h=0;h<N;h++){el('cell'+(off(h)?' offc':''),'',gr+';grid-column:'+(h+2));}
+      kind.forEach(function(k,ci){el('cell'+(typeof k==='number'?'':' offc'),'',gr+';grid-column:'+(ci+2));});
       r.bars.forEach(function(b){
-        el('bar '+b[2],b[3],gr+';grid-column:'+(b[0]+2)+' / '+(b[1]+2)+';position:relative;z-index:1');
+        var c0=col[b[0]], c1=col[b[1]-1]+1;
+        el('bar '+b[2],b[3],gr+';grid-column:'+(c0+2)+' / '+(c1+2)+';position:relative;z-index:1');
       });
-      if(r.due){el('due','',gr+';grid-column:'+(r.due+1));}
+      if(r.due){el('due','',gr+';grid-column:'+(col[r.due-1]+2));}
     });
   }
   draw('gantt',[
-    {n:'真空炉1号', bars:[[8,20,'b2','No.2 B-2001 真空焼入れ'],[20,80,W,'取出し待ち（月曜朝まで）'],[80,90,'b5','No.5 C-3001 焼鈍'],[90,96,W,'']]},
-    {n:'雰囲気炉(N2)', bars:[[8,15,'b1','No.1 A-1001'],[15,22,'b3','No.3 A-1002'],[22,80,W,'取出し待ち'],[80,96,'b7','No.7 D-4001 浸炭']]},
+    {n:'真空炉1号', bars:[[8,17,'b2','No.2 B-2001 真空焼入れ'],[17,80,W,'取出し待ち'],[80,90,'b5','No.5 C-3001'],[90,96,W,'']]},
+    {n:'雰囲気炉(N2)', bars:[[8,15,'b1','No.1 A-1001'],[15,17,'b3','No.3'],[17,80,W,''],[80,96,'b7','No.7 D-4001 浸炭']]},
     {n:'焼戻し炉', bars:[[80,84,'b6','No.6'],[84,89,'b4','No.4']]},
-    {n:'焼入れラック 1/2', bars:[[8,15,'b1','No.1 A-1001'],[15,22,'b3','No.3 A-1002'],[22,80,W,''],[80,96,'b7','No.7 D-4001']], top:true},
-    {n:'　　　　　　 2/2', bars:[[15,22,'b3','No.3 A-1002'],[22,80,W,'']]},
-    {n:'真空トレイ 1/1', bars:[[8,20,'b2','No.2 B-2001'],[20,80,W,''],[80,90,'b5','No.5 C-3001'],[90,96,W,'']], top:true},
-    {n:'焼戻しカゴ 1/4', bars:[[80,84,'b6','No.6'],[84,89,'b4','No.4 A-1001']], top:true},
-    {n:'　　　　　 2/4', bars:[]},
-    {n:'　　　　　 3/4', bars:[]},
-    {n:'　　　　　 4/4', bars:[]}
+    {n:'焼入れラック 1/2', bars:[[8,15,'b1','No.1 A-1001'],[15,17,'b3','No.3'],[17,80,W,''],[80,96,'b7','No.7 D-4001']], top:true},
+    {n:'　　　　　　 2/2', bars:[[15,17,'b3','No.3'],[17,80,W,'']]},
+    {n:'真空トレイ 1/1', bars:[[8,17,'b2','No.2 B-2001'],[17,80,W,''],[80,90,'b5','No.5 C-3001'],[90,96,W,'']], top:true},
+    {n:'焼戻しカゴ 1/4', bars:[[80,84,'b6','No.6'],[84,89,'b4','No.4']], top:true}
   ]);
   draw('pgantt',[
     {n:'A-1001', bars:[[8,15,'b1','No.1 焼入れ'],[84,89,'b4','No.4 焼戻し']]},
-    {n:'B-2001', bars:[[8,20,'b2','No.2 真空焼入れ'],[20,80,W,'取出し待ち'],[80,84,'b6','No.6 焼戻し']]},
-    {n:'A-1002', bars:[[15,22,'b3','No.3 焼入れ'],[22,80,W,'取出し待ち']]},
+    {n:'B-2001', bars:[[8,17,'b2','No.2 真空焼入れ'],[17,80,W,''],[80,84,'b6','No.6']]},
+    {n:'A-1002', bars:[[15,17,'b3','No.3'],[17,80,W,'取出し待ち']]},
     {n:'C-3001', bars:[[80,90,'b5 late','No.5 焼鈍 納期遅れ'],[90,96,W,'']], due:48},
     {n:'D-4001', bars:[[80,96,'b7','No.7 浸炭']]}
   ]);
+
+  // 月間の見本（11/16月〜12/6日の3週間）
+  var m=document.getElementById('month'); if(!m) return;
+  function me(cls,txt,style){var d=document.createElement('div');d.className=cls;if(txt)d.textContent=txt;if(style)d.setAttribute('style',style);m.appendChild(d);return d;}
+  var D=21, start=new Date(2026,10,16), wd='日月火水木金土';
+  me('lbl','','grid-row:1');
+  for(var i=0;i<D;i++){var dt=new Date(start.getTime()+i*864e5);var we=dt.getDay()===0||dt.getDay()===6;
+    me('mh'+(we?' we':''),(dt.getMonth()+1)+'/'+dt.getDate()+'\n'+wd[dt.getDay()],'grid-row:1'+(we?';background:var(--off)':''));}
+  // 日 → [クラス, 文字]（4 = 11/20, 7 = 11/23, 8 = 11/24）
+  var mrows=[
+    {n:'真空炉1号', c:{4:['b2','B-2001'],5:['bwait',''],6:['bwait',''],7:['b5','C-3001'],8:['bwait','']}},
+    {n:'雰囲気炉(N2)', c:{4:['b1','A-1001/A-1002'],5:['bwait',''],6:['bwait',''],7:['b7','D-4001'],8:['bwait','']}},
+    {n:'焼戻し炉', c:{7:['b6','B-2001/A-1001'],8:['b8','A-1002']}},
+    {n:'A-1001', c:{4:['b1','焼入れ'],7:['b4','焼戻し']}, due:10, top:true},
+    {n:'B-2001', c:{4:['b2','真空焼入れ'],5:['bwait',''],6:['bwait',''],7:['b6','焼戻し']}, due:9},
+    {n:'A-1002', c:{4:['b3','焼入れ'],5:['bwait',''],6:['bwait',''],7:['bwait',''],8:['b8','焼戻し']}, due:11},
+    {n:'C-3001', c:{7:['b5 late','焼鈍'],8:['bwait','']}, due:5},
+    {n:'D-4001', c:{7:['b7','浸炭'],8:['bwait','']}, due:12}
+  ];
+  mrows.forEach(function(r,ri){
+    var gr='grid-row:'+(ri+2);
+    me('lbl',r.n,gr+(r.top?';border-top:2px solid var(--muted)':''));
+    for(var i=0;i<D;i++){
+      var dt=new Date(start.getTime()+i*864e5), we=dt.getDay()===0||dt.getDay()===6, v=r.c[i];
+      var cls='mc'+(dt.getDay()===1?' mon':'')+(i===3?' today':'')+(r.due===i?' duec':'');
+      var st=gr+';grid-column:'+(i+2)+(r.top?';border-top:2px solid var(--muted)':'');
+      if(v){cls+=' '+v[0];} else if(we){st+=';background:var(--off)';}
+      me(cls,v?v[1]:'',st);
+    }
+  });
 })();
 </script>
