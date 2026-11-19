@@ -413,6 +413,7 @@ Private Function DrawSheet(ByVal sheetName As String, ByVal parts As Boolean) As
     Dim a As Long, b As Long, r As Long, lastR As Long, v As Long
     Dim fRow() As Long, jRow() As Long, fc() As Long, hrs() As Variant
     Dim pRow As Object, nm As String, lbl As String, late As Boolean
+    Dim jN() As Long, lanes() As String, sp As Variant, k As Long, rr As Long
 
     Set ws = ThisWorkbook.Worksheets(sheetName)
     If IsDateV(ws.Range("B1").Value) Then
@@ -487,11 +488,21 @@ Private Function DrawSheet(ByVal sheetName As String, ByVal parts As Boolean) As
             If gFOK(f) Then ws.Cells(r, 2).Value = "炉" Else ws.Cells(r, 2).Value = "炉（使用不可）"
             r = r + 1
         Next f
+        ' 治具：保有数の分だけ行（レーン）を作り、どの予約が使うかを割り当てる
+        AssignJigLanes s0, nC, jN, lanes
         For j = 1 To gNJ
             jRow(j) = r
-            ws.Cells(r, 1).Value = gJName(j)
-            ws.Cells(r, 2).Value = "治具 保有" & gJStock(j)
-            r = r + 1
+            For k = 1 To jN(j)
+                If k = 1 Then ws.Cells(r, 1).Value = gJName(j)
+                If k <= gJStock(j) Then
+                    ws.Cells(r, 2).Value = "治具 " & k & "/" & gJStock(j)
+                Else
+                    ws.Cells(r, 2).Value = "治具 不足"
+                    ws.Cells(r, 2).Font.Color = RGB(192, 0, 0)
+                    ws.Cells(r, 2).Font.Bold = True
+                End If
+                r = r + 1
+            Next k
         Next j
     End If
     lastR = MaxL(r - 1, G_ROW0)
@@ -501,8 +512,14 @@ Private Function DrawSheet(ByVal sheetName As String, ByVal parts As Boolean) As
         .VerticalAlignment = xlCenter
     End With
     ws.Range(ws.Cells(G_ROW0, 1), ws.Cells(lastR, 2)).Font.Size = 9
-    If Not parts And gNJ > 0 Then
-        ws.Range(ws.Cells(jRow(1), 1), ws.Cells(jRow(1), G_COL0 + nC - 1)).Borders(xlEdgeTop).Weight = xlMedium
+    If Not parts Then
+        For j = 1 To gNJ
+            With ws.Range(ws.Cells(jRow(j), 1), ws.Cells(jRow(j), G_COL0 + nC - 1)).Borders(xlEdgeTop)
+                .LineStyle = xlContinuous
+                If j = 1 Then .Weight = xlMedium Else .Weight = xlThin
+                .Color = RGB(128, 128, 128)
+            End With
+        Next j
     End If
 
     '--- 稼働時間外（灰色）---
@@ -580,32 +597,30 @@ Private Function DrawSheet(ByVal sheetName As String, ByVal parts As Boolean) As
             Loop
         Next f
 
-        '--- 治具の使用数（保有数を超えたら赤）---
-        For j = 1 To gNJ
-            x = 0
-            Do While x < nC
-                v = gJUse(j, s0 + x)
-                If v > 0 Then
-                    a = x
-                    Do While x < nC
-                        If gJUse(j, s0 + x) <> v Then Exit Do
-                        x = x + 1
-                    Loop
-                    With ws.Range(ws.Cells(jRow(j), G_COL0 + a), ws.Cells(jRow(j), G_COL0 + x - 1))
-                        If v > gJStock(j) Then
-                            .Interior.Color = RGB(255, 0, 0)
-                            .Font.Color = RGB(255, 255, 255)
-                            .Font.Bold = True
-                        Else
-                            .Interior.Color = RGB(255, 230, 153)
+        '--- 治具の行：使っている予約（品番）。保有数を超えた分は「不足」の行に赤 ---
+        For i = 1 To gN
+            If lanes(i) <> "" Then
+                j = gJ(i)
+                sp = Split(lanes(i), ",")
+                For v = 0 To UBound(sp)
+                    k = CLng(sp(v))
+                    rr = jRow(j) + k - 1
+                    PaintBar ws, rr, i, s0, nC, RowLabel(i) & " " & NzStr(gV(i, C_PART)), False
+                    If k > gJStock(j) Then
+                        a = MaxL(gS(i), s0) - s0
+                        b = MinL(gRel(i), s0 + nC) - s0 - 1
+                        If a <= b Then
+                            With ws.Range(ws.Cells(rr, G_COL0 + a), ws.Cells(rr, G_COL0 + b))
+                                .Interior.Pattern = xlSolid
+                                .Interior.Color = RGB(255, 0, 0)
+                                .Font.Color = RGB(255, 255, 255)
+                                .Font.Bold = True
+                            End With
                         End If
-                    End With
-                    ws.Cells(jRow(j), G_COL0 + a).Value = v
-                Else
-                    x = x + 1
-                End If
-            Loop
-        Next j
+                    End If
+                Next v
+            End If
+        Next i
     End If
 
     '--- 日の区切り・横線 ---
@@ -651,6 +666,61 @@ Private Function DrawSheet(ByVal sheetName As String, ByVal parts As Boolean) As
     SpeedOff
     DrawSheet = True
 End Function
+
+' 治具のレーン割り当て
+'   表示範囲にかかる予約を開始順に並べ、空いているレーン（行）に個数分入れる。
+'   保有数を超えて必要になったレーンは「不足」の行になる。
+'   jN(j) = 治具 j の行数、lanes(i) = 予約 i が使うレーン番号（"1,2" の形）
+Private Sub AssignJigLanes(ByVal s0 As Long, ByVal nC As Long, ByRef jN() As Long, ByRef lanes() As String)
+    Dim j As Long, i As Long, n As Long, a As Long, b As Long, x As Long, k As Long
+    Dim need As Long, tq As Long, ord() As Long, le() As Long
+
+    ReDim jN(1 To MaxL(gNJ, 1))
+    ReDim lanes(1 To MaxL(gN, 1))
+    ReDim ord(1 To MaxL(gN, 1))
+    For j = 1 To gNJ
+        n = 0
+        tq = 0
+        For i = 1 To gN
+            If gS(i) >= 0 And gJ(i) = j Then
+                If gRel(i) > s0 And gS(i) < s0 + nC Then
+                    n = n + 1
+                    ord(n) = i
+                    tq = tq + gQ(i)
+                End If
+            End If
+        Next i
+        ' 開始順（同じなら行順）
+        For a = 2 To n
+            x = ord(a)
+            b = a - 1
+            Do While b >= 1
+                If gS(ord(b)) <= gS(x) Then Exit Do
+                ord(b + 1) = ord(b)
+                b = b - 1
+            Loop
+            ord(b + 1) = x
+        Next a
+        jN(j) = MaxL(gJStock(j), 1)
+        ReDim le(1 To jN(j) + tq)
+        For k = 1 To UBound(le)
+            le(k) = -1
+        Next k
+        For a = 1 To n
+            i = ord(a)
+            need = gQ(i)
+            For k = 1 To UBound(le)
+                If le(k) <= gS(i) Then
+                    le(k) = gRel(i)
+                    If lanes(i) = "" Then lanes(i) = CStr(k) Else lanes(i) = lanes(i) & "," & k
+                    If k > jN(j) Then jN(j) = k
+                    need = need - 1
+                    If need = 0 Then Exit For
+                End If
+            Next k
+        Next a
+    Next j
+End Sub
 
 ' 品番の行の B 列：予約の件数と、一番早い納期
 Private Function PartNote(ByVal nm As String) As String

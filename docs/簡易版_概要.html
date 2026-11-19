@@ -175,11 +175,11 @@ ol.build span{color:var(--muted);font-size:13px}
     </div>
 
     <div class="sheet">
-      <div class="sheet-head"><span class="tab">ガント</span><b>1列＝1時間、行＝炉と治具</b><span>塗り＝処理中、斜線＝取出し待ち、灰色＝稼働時間外、赤＝炉の重なり・治具不足、治具の行の数字＝使用数</span></div>
+      <div class="sheet-head"><span class="tab">ガント</span><b>1列＝1時間、行＝炉と治具</b><span>塗り＝処理中、斜線＝取出し待ち、灰色＝稼働時間外、赤＝炉の重なり・治具不足</span></div>
       <div class="scroll" style="padding:12px 16px">
         <div class="gantt" id="gantt"></div>
       </div>
-      <div class="legend"><span>炉の混み具合と、治具が保有数を超えていないかを見るシート</span></div>
+      <div class="legend"><span>治具は保有数の分だけ行を分け（1/2, 2/2 …）、どの品番が使っているかを出す</span><span>個数2の予約は2行に出る</span><span>保有数で足りない分は「治具 不足」の行が増えて赤で出る</span></div>
     </div>
 
     <div class="sheet">
@@ -297,7 +297,7 @@ ol.build span{color:var(--muted);font-size:13px}
         <code>Mark(行, s)</code><span>炉と治具を「使用中」に登録</span>
         <code>AutoSchedule</code><span>【ボタン】ロック行の登録 → 並べ替え → 1行ずつ枠さがし → 書き戻し</span>
         <code>CheckAll</code><span>【ボタン】全行を登録しながら重なり・不足・遅れを判定し、チェック列に書く</span>
-        <code>DrawGantt</code><span>【ボタン】ガント（炉・治具の使用数）と品番ガント（品番ごと・納期線）の2枚を塗り直す</span>
+        <code>DrawGantt</code><span>【ボタン】ガント（炉と、治具ごとに使っている品番）と品番ガント（品番ごと・納期線）の2枚を塗り直す</span>
       </div>
     </div>
     <div class="card">
@@ -343,7 +343,7 @@ ol.build span{color:var(--muted);font-size:13px}
     ['11/20(金)','11/21(土)','11/22(日)','11/23(月)'].forEach(function(t,i){el('hd'+(i===1||i===2?' we':''),t,'grid-row:1');});
     rows.forEach(function(r,ri){
       var gr='grid-row:'+(ri+2);
-      el('lbl',r.n,gr);
+      el('lbl',r.n,gr+(r.top?';border-top:1px solid var(--muted)':''));
       for(var h=0;h<N;h++){el('cell'+(off(h)?' offc':''),'',gr+';grid-column:'+(h+2));}
       r.bars.forEach(function(b){
         el('bar '+b[2],b[3],gr+';grid-column:'+(b[0]+2)+' / '+(b[1]+2)+';position:relative;z-index:1');
@@ -355,9 +355,13 @@ ol.build span{color:var(--muted);font-size:13px}
     {n:'真空炉1号', bars:[[8,20,'b2','No.2 B-2001 真空焼入れ'],[20,80,W,'取出し待ち（月曜朝まで）'],[80,90,'b5','No.5 C-3001 焼鈍'],[90,96,W,'']]},
     {n:'雰囲気炉(N2)', bars:[[8,15,'b1','No.1 A-1001'],[15,22,'b3','No.3 A-1002'],[22,80,W,'取出し待ち'],[80,96,'b7','No.7 D-4001 浸炭']]},
     {n:'焼戻し炉', bars:[[80,84,'b6','No.6'],[84,89,'b4','No.4']]},
-    {n:'焼入れラック(2)', bars:[[8,15,'bj','1'],[15,80,'bj','2'],[80,96,'bj','1']]},
-    {n:'真空トレイ(1)', bars:[[8,96,'bj','1']]},
-    {n:'焼戻しカゴ(4)', bars:[[80,89,'bj','1']]}
+    {n:'焼入れラック 1/2', bars:[[8,15,'b1','No.1 A-1001'],[15,22,'b3','No.3 A-1002'],[22,80,W,''],[80,96,'b7','No.7 D-4001']], top:true},
+    {n:'　　　　　　 2/2', bars:[[15,22,'b3','No.3 A-1002'],[22,80,W,'']]},
+    {n:'真空トレイ 1/1', bars:[[8,20,'b2','No.2 B-2001'],[20,80,W,''],[80,90,'b5','No.5 C-3001'],[90,96,W,'']], top:true},
+    {n:'焼戻しカゴ 1/4', bars:[[80,84,'b6','No.6'],[84,89,'b4','No.4 A-1001']], top:true},
+    {n:'　　　　　 2/4', bars:[]},
+    {n:'　　　　　 3/4', bars:[]},
+    {n:'　　　　　 4/4', bars:[]}
   ]);
   draw('pgantt',[
     {n:'A-1001', bars:[[8,15,'b1','No.1 焼入れ'],[84,89,'b4','No.4 焼戻し']]},

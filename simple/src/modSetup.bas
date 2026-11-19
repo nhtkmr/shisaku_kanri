@@ -209,7 +209,7 @@ Private Sub SetupGantt(ByVal ws As Worksheet, ByVal parts As Boolean)
     If parts Then
         ws.Cells(2, 12).Value = "1行＝1品番。塗り＝処理中　斜線＝取出し待ち（夜間など）　灰色＝稼働時間外　赤い縦線＝納期　赤字＝納期遅れ"
     Else
-        ws.Cells(2, 12).Value = "塗り＝処理中　斜線＝取出し待ち（夜間など）　灰色＝稼働時間外　赤＝炉の重なり・治具不足　数字（治具の行）＝使用数"
+        ws.Cells(2, 12).Value = "塗り＝処理中　斜線＝取出し待ち（夜間など）　灰色＝稼働時間外　赤＝炉の重なり・治具不足　治具は保有数の分だけ行を分け、使っている品番を表示（足りない分は「不足」の行）"
     End If
     ws.Range(ws.Cells(1, 12), ws.Cells(2, 12)).Font.Size = 9
     ws.Range(ws.Cells(1, 12), ws.Cells(2, 12)).Font.Color = RGB(89, 89, 89)
