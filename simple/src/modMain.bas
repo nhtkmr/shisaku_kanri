@@ -15,6 +15,7 @@ Option Explicit
 Public Const SH_SET As String = "設定"
 Public Const SH_RSV As String = "予約"
 Public Const SH_GANTT As String = "ガント"
+Public Const SH_PGANTT As String = "品番ガント"
 
 ' 設定シート（4行目からデータ）
 Public Const S_ROW0 As Long = 4
@@ -380,17 +381,40 @@ Private Function RowLabel(ByVal i As Long) As String
 End Function
 
 '==========================================================
-' ガント（1列 = 1時間、行 = 炉と治具）
+' ガント（1列 = 1時間）
+'   ガント     : 行 = 炉と治具
+'   品番ガント : 行 = 品番（納期の赤線つき）
+'   どちらも B1 = 表示開始日（空欄＝今日）、B2 = 日数
 '==========================================================
 Public Sub DrawGantt(Optional ByVal show As Boolean = False)
+    Dim cur As String
+    On Error GoTo EH
+    cur = ActiveSheet.Name
+    If Not DrawSheet(SH_GANTT, False) Then Exit Sub
+    If Not DrawSheet(SH_PGANTT, True) Then Exit Sub
+    If show Then
+        If cur = SH_PGANTT Then
+            ThisWorkbook.Worksheets(SH_PGANTT).Activate
+        Else
+            ThisWorkbook.Worksheets(SH_GANTT).Activate
+        End If
+        ActiveWindow.ScrollColumn = 1
+    End If
+    Exit Sub
+EH:
+    gSpeed = 1
+    SpeedOff
+    Notify "エラー：" & Err.Description, vbCritical
+End Sub
+
+Private Function DrawSheet(ByVal sheetName As String, ByVal parts As Boolean) As Boolean
     Dim ws As Worksheet, d0 As Date, days As Long, s0 As Long, nC As Long
     Dim f As Long, j As Long, i As Long, d As Long, c As Long, x As Long
-    Dim a As Long, b As Long, e As Long, r As Long, lastR As Long, v As Long, col As Long
+    Dim a As Long, b As Long, r As Long, lastR As Long, v As Long
     Dim fRow() As Long, jRow() As Long, fc() As Long, hrs() As Variant
-    Dim pRow As Object, nm As String, lbl As String, late As Boolean, p0 As Long
+    Dim pRow As Object, nm As String, lbl As String, late As Boolean
 
-    On Error GoTo EH
-    Set ws = ThisWorkbook.Worksheets(SH_GANTT)
+    Set ws = ThisWorkbook.Worksheets(sheetName)
     If IsDateV(ws.Range("B1").Value) Then
         d0 = CDate(Int(CDbl(CDate(ws.Range("B1").Value))))
     Else
@@ -399,7 +423,10 @@ Public Sub DrawGantt(Optional ByVal show As Boolean = False)
     days = CLng(NzNum(ws.Range("B2").Value, 14))
     If days < 1 Then days = 1
     If days > G_MAXDAYS Then days = G_MAXDAYS
-    If Not LoadSettings(d0) Then Notify gErr, vbExclamation: Exit Sub
+    If Not LoadSettings(d0) Then
+        Notify gErr, vbExclamation
+        Exit Function
+    End If
     RegisterStarts False
     s0 = SlotFloor(d0)
     nC = days * 24
@@ -431,7 +458,7 @@ Public Sub DrawGantt(Optional ByVal show As Boolean = False)
         .HorizontalAlignment = xlCenter
         .Interior.Color = RGB(242, 242, 242)
     End With
-    ws.Cells(3, 1).Value = "炉 / 治具 / 品番"
+    If parts Then ws.Cells(3, 1).Value = "品番" Else ws.Cells(3, 1).Value = "炉 / 治具"
     ws.Cells(4, 1).Value = "（数字＝時）"
     ws.Cells(4, 1).Font.Size = 8
 
@@ -439,32 +466,34 @@ Public Sub DrawGantt(Optional ByVal show As Boolean = False)
     r = G_ROW0
     ReDim fRow(1 To MaxL(gNF, 1))
     ReDim jRow(1 To MaxL(gNJ, 1))
-    For f = 1 To gNF
-        fRow(f) = r
-        ws.Cells(r, 1).Value = gFName(f)
-        If gFOK(f) Then ws.Cells(r, 2).Value = "炉" Else ws.Cells(r, 2).Value = "炉（使用不可）"
-        r = r + 1
-    Next f
-    For j = 1 To gNJ
-        jRow(j) = r
-        ws.Cells(r, 1).Value = gJName(j)
-        ws.Cells(r, 2).Value = "治具 保有" & gJStock(j)
-        r = r + 1
-    Next j
-    ' 品番（予約シートに出てくる順）
-    p0 = r
     Set pRow = CreateObject("Scripting.Dictionary")
-    For i = 1 To gN
-        nm = NzStr(gV(i, C_PART))
-        If nm <> "" Then
-            If Not pRow.Exists(nm) Then
-                pRow(nm) = r
-                ws.Cells(r, 1).Value = nm
-                ws.Cells(r, 2).Value = "品番"
-                r = r + 1
+    If parts Then
+        ' 品番（予約シートに出てくる順）
+        For i = 1 To gN
+            nm = NzStr(gV(i, C_PART))
+            If nm <> "" Then
+                If Not pRow.Exists(nm) Then
+                    pRow(nm) = r
+                    ws.Cells(r, 1).Value = nm
+                    ws.Cells(r, 2).Value = PartNote(nm)
+                    r = r + 1
+                End If
             End If
-        End If
-    Next i
+        Next i
+    Else
+        For f = 1 To gNF
+            fRow(f) = r
+            ws.Cells(r, 1).Value = gFName(f)
+            If gFOK(f) Then ws.Cells(r, 2).Value = "炉" Else ws.Cells(r, 2).Value = "炉（使用不可）"
+            r = r + 1
+        Next f
+        For j = 1 To gNJ
+            jRow(j) = r
+            ws.Cells(r, 1).Value = gJName(j)
+            ws.Cells(r, 2).Value = "治具 保有" & gJStock(j)
+            r = r + 1
+        Next j
+    End If
     lastR = MaxL(r - 1, G_ROW0)
     With ws.Range(ws.Cells(G_ROW0, 1), ws.Cells(lastR, G_COL0 + nC - 1))
         .Font.Size = 7
@@ -472,11 +501,8 @@ Public Sub DrawGantt(Optional ByVal show As Boolean = False)
         .VerticalAlignment = xlCenter
     End With
     ws.Range(ws.Cells(G_ROW0, 1), ws.Cells(lastR, 2)).Font.Size = 9
-    If gNJ > 0 Then
+    If Not parts And gNJ > 0 Then
         ws.Range(ws.Cells(jRow(1), 1), ws.Cells(jRow(1), G_COL0 + nC - 1)).Borders(xlEdgeTop).Weight = xlMedium
-    End If
-    If pRow.Count > 0 Then
-        ws.Range(ws.Cells(p0, 1), ws.Cells(p0, G_COL0 + nC - 1)).Borders(xlEdgeTop).Weight = xlMedium
     End If
 
     '--- 稼働時間外（灰色）---
@@ -494,23 +520,34 @@ Public Sub DrawGantt(Optional ByVal show As Boolean = False)
         End If
     Loop
 
-    '--- 使用不可の炉 ---
-    For f = 1 To gNF
-        If Not gFOK(f) Then
-            With ws.Range(ws.Cells(fRow(f), G_COL0), ws.Cells(fRow(f), G_COL0 + nC - 1)).Interior
-                .Color = RGB(166, 166, 166)
-                .Pattern = xlPatternLightUp
-                .PatternColor = RGB(89, 89, 89)
-            End With
-        End If
-    Next f
+    If parts Then
+        '--- 品番の行：予約（処理中＝塗り、取出し待ち＝斜線）---
+        For i = 1 To gN
+            nm = NzStr(gV(i, C_PART))
+            If gS(i) >= 0 And nm <> "" Then
+                late = False
+                If IsDateV(gV(i, C_DUE)) Then late = (gRel(i) > DueSlot(i))
+                lbl = RowLabel(i) & " " & NzStr(gV(i, C_PROC)) & "(" & NzStr(gV(i, C_FURN)) & ")"
+                If late Then lbl = lbl & " 納期遅れ"
+                PaintBar ws, pRow(nm), i, s0, nC, lbl, late
+            End If
+        Next i
+    Else
+        '--- 使用不可の炉 ---
+        For f = 1 To gNF
+            If Not gFOK(f) Then
+                With ws.Range(ws.Cells(fRow(f), G_COL0), ws.Cells(fRow(f), G_COL0 + nC - 1)).Interior
+                    .Color = RGB(166, 166, 166)
+                    .Pattern = xlPatternLightUp
+                    .PatternColor = RGB(89, 89, 89)
+                End With
+            End If
+        Next f
 
-    '--- 予約（処理中＝塗り、取出し待ち＝斜線）---
-    ReDim fc(1 To MaxL(gNF, 1), 0 To MaxL(nC, 1) - 1)
-    For i = 1 To gN
-        If gS(i) >= 0 Then
-            ' 炉の行
-            If gF(i) > 0 Then
+        '--- 炉の行：予約 ---
+        ReDim fc(1 To MaxL(gNF, 1), 0 To MaxL(nC, 1) - 1)
+        For i = 1 To gN
+            If gS(i) >= 0 And gF(i) > 0 Then
                 f = gF(i)
                 PaintBar ws, fRow(f), i, s0, nC, RowLabel(i) & " " & NzStr(gV(i, C_PART)) & " " & NzStr(gV(i, C_PROC)), False
                 a = MaxL(gS(i), s0) - s0
@@ -519,68 +556,59 @@ Public Sub DrawGantt(Optional ByVal show As Boolean = False)
                     fc(f, x) = fc(f, x) + 1
                 Next x
             End If
-            ' 品番の行
-            nm = NzStr(gV(i, C_PART))
-            If nm <> "" Then
-                late = False
-                If IsDateV(gV(i, C_DUE)) Then late = (gRel(i) > DueSlot(i))
-                lbl = RowLabel(i) & " " & NzStr(gV(i, C_PROC)) & "(" & NzStr(gV(i, C_FURN)) & ")"
-                If late Then lbl = lbl & " 納期遅れ"
-                PaintBar ws, pRow(nm), i, s0, nC, lbl, late
-            End If
-        End If
-    Next i
+        Next i
 
-    '--- 炉の重なり（赤）---
-    For f = 1 To gNF
-        x = 0
-        Do While x < nC
-            If fc(f, x) > 1 Then
-                a = x
-                Do While x < nC
-                    If fc(f, x) <= 1 Then Exit Do
-                    x = x + 1
-                Loop
-                With ws.Range(ws.Cells(fRow(f), G_COL0 + a), ws.Cells(fRow(f), G_COL0 + x - 1))
-                    .Interior.Color = RGB(255, 0, 0)
-                    .Font.Color = RGB(255, 255, 255)
-                    .Font.Bold = True
-                End With
-                ws.Cells(fRow(f), G_COL0 + a).Value = "重複!"
-            Else
-                x = x + 1
-            End If
-        Loop
-    Next f
-
-    '--- 治具の使用数（保有数を超えたら赤）---
-    For j = 1 To gNJ
-        x = 0
-        Do While x < nC
-            v = gJUse(j, s0 + x)
-            If v > 0 Then
-                a = x
-                Do While x < nC
-                    If gJUse(j, s0 + x) <> v Then Exit Do
-                    x = x + 1
-                Loop
-                With ws.Range(ws.Cells(jRow(j), G_COL0 + a), ws.Cells(jRow(j), G_COL0 + x - 1))
-                    If v > gJStock(j) Then
+        '--- 炉の重なり（赤）---
+        For f = 1 To gNF
+            x = 0
+            Do While x < nC
+                If fc(f, x) > 1 Then
+                    a = x
+                    Do While x < nC
+                        If fc(f, x) <= 1 Then Exit Do
+                        x = x + 1
+                    Loop
+                    With ws.Range(ws.Cells(fRow(f), G_COL0 + a), ws.Cells(fRow(f), G_COL0 + x - 1))
                         .Interior.Color = RGB(255, 0, 0)
                         .Font.Color = RGB(255, 255, 255)
                         .Font.Bold = True
-                    Else
-                        .Interior.Color = RGB(255, 230, 153)
-                    End If
-                End With
-                ws.Cells(jRow(j), G_COL0 + a).Value = v
-            Else
-                x = x + 1
-            End If
-        Loop
-    Next j
+                    End With
+                    ws.Cells(fRow(f), G_COL0 + a).Value = "重複!"
+                Else
+                    x = x + 1
+                End If
+            Loop
+        Next f
 
-    '--- 日の区切り・現在時刻 ---
+        '--- 治具の使用数（保有数を超えたら赤）---
+        For j = 1 To gNJ
+            x = 0
+            Do While x < nC
+                v = gJUse(j, s0 + x)
+                If v > 0 Then
+                    a = x
+                    Do While x < nC
+                        If gJUse(j, s0 + x) <> v Then Exit Do
+                        x = x + 1
+                    Loop
+                    With ws.Range(ws.Cells(jRow(j), G_COL0 + a), ws.Cells(jRow(j), G_COL0 + x - 1))
+                        If v > gJStock(j) Then
+                            .Interior.Color = RGB(255, 0, 0)
+                            .Font.Color = RGB(255, 255, 255)
+                            .Font.Bold = True
+                        Else
+                            .Interior.Color = RGB(255, 230, 153)
+                        End If
+                    End With
+                    ws.Cells(jRow(j), G_COL0 + a).Value = v
+                Else
+                    x = x + 1
+                End If
+            Loop
+        Next j
+    End If
+
+    '--- 日の区切り・横線 ---
     For d = 0 To days - 1
         c = G_COL0 + d * 24
         With ws.Range(ws.Cells(3, c), ws.Cells(lastR, c)).Borders(xlEdgeLeft)
@@ -592,21 +620,25 @@ Public Sub DrawGantt(Optional ByVal show As Boolean = False)
         .LineStyle = xlContinuous
         .Color = RGB(200, 200, 200)
     End With
-    ' 納期（品番の行に、納期日の終わりで赤い縦線）
-    For i = 1 To gN
-        nm = NzStr(gV(i, C_PART))
-        If nm <> "" And IsDateV(gV(i, C_DUE)) Then
-            x = DueSlot(i) - s0
-            If x > 0 And x <= nC Then
-                With ws.Cells(pRow(nm), G_COL0 + x - 1).Borders(xlEdgeRight)
-                    .LineStyle = xlContinuous
-                    .Color = RGB(192, 0, 0)
-                    .Weight = xlThick
-                End With
-            End If
-        End If
-    Next i
 
+    '--- 納期（品番の行に、納期日の終わりで赤い縦線）---
+    If parts Then
+        For i = 1 To gN
+            nm = NzStr(gV(i, C_PART))
+            If nm <> "" And IsDateV(gV(i, C_DUE)) Then
+                x = DueSlot(i) - s0
+                If x > 0 And x <= nC Then
+                    With ws.Cells(pRow(nm), G_COL0 + x - 1).Borders(xlEdgeRight)
+                        .LineStyle = xlContinuous
+                        .Color = RGB(192, 0, 0)
+                        .Weight = xlThick
+                    End With
+                End If
+            End If
+        Next i
+    End If
+
+    '--- 現在時刻 ---
     x = Int((CDbl(Now) - CDbl(gBase)) * 24) - s0
     If x >= 0 And x < nC Then
         With ws.Range(ws.Cells(4, G_COL0 + x), ws.Cells(lastR, G_COL0 + x)).Borders(xlEdgeLeft)
@@ -617,16 +649,24 @@ Public Sub DrawGantt(Optional ByVal show As Boolean = False)
     End If
 
     SpeedOff
-    If show Then
-        ws.Activate
-        ActiveWindow.ScrollColumn = 1
-    End If
-    Exit Sub
-EH:
-    gSpeed = 1
-    SpeedOff
-    Notify "エラー：" & Err.Description, vbCritical
-End Sub
+    DrawSheet = True
+End Function
+
+' 品番の行の B 列：予約の件数と、一番早い納期
+Private Function PartNote(ByVal nm As String) As String
+    Dim i As Long, n As Long, due As Double
+    due = 0
+    For i = 1 To gN
+        If NzStr(gV(i, C_PART)) = nm Then
+            n = n + 1
+            If IsDateV(gV(i, C_DUE)) Then
+                If due = 0 Or CDbl(CDate(gV(i, C_DUE))) < due Then due = CDbl(CDate(gV(i, C_DUE)))
+            End If
+        End If
+    Next i
+    PartNote = n & "件"
+    If due > 0 Then PartNote = PartNote & " 納期" & Format(CDate(due), "m/d")
+End Function
 
 ' 予約 i を1行に描く（処理中＝塗り、取出し待ち＝斜線、先頭にラベル）
 Private Sub PaintBar(ByVal ws As Worksheet, ByVal row As Long, ByVal i As Long, ByVal s0 As Long, _

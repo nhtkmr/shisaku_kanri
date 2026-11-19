@@ -10,21 +10,23 @@ Public Sub SetupSimple(ByVal path As String)
     Dim wb As Workbook
     Set wb = ThisWorkbook
     Application.DisplayAlerts = False
-    Do While wb.Worksheets.Count < 3
+    Do While wb.Worksheets.Count < 4
         wb.Worksheets.Add After:=wb.Worksheets(wb.Worksheets.Count)
     Loop
-    Do While wb.Worksheets.Count > 3
+    Do While wb.Worksheets.Count > 4
         wb.Worksheets(wb.Worksheets.Count).Delete
     Loop
     wb.Worksheets(1).Name = SH_RSV
     wb.Worksheets(2).Name = SH_GANTT
-    wb.Worksheets(3).Name = SH_SET
+    wb.Worksheets(3).Name = SH_PGANTT
+    wb.Worksheets(4).Name = SH_SET
 
     SetupSettings wb.Worksheets(SH_SET)
     wb.Names.Add Name:="炉一覧", RefersTo:="=OFFSET('" & SH_SET & "'!$A$4,0,0,MAX(1,COUNTA('" & SH_SET & "'!$A$4:$A$43)),1)"
     wb.Names.Add Name:="治具一覧", RefersTo:="=OFFSET('" & SH_SET & "'!$E$4,0,0,MAX(1,COUNTA('" & SH_SET & "'!$E$4:$E$43)),1)"
     SetupReserve wb.Worksheets(SH_RSV)
-    SetupGantt wb.Worksheets(SH_GANTT)
+    SetupGantt wb.Worksheets(SH_GANTT), False
+    SetupGantt wb.Worksheets(SH_PGANTT), True
 
     wb.Worksheets(SH_RSV).Activate
     wb.SaveAs path, FileFormat:=52
@@ -187,8 +189,8 @@ Private Sub SampleRow(ByVal ws As Worksheet, ByVal r As Long, ByVal part As Stri
     ws.Cells(r, C_PRI).Value = pri
 End Sub
 
-'--- ガント ---
-Private Sub SetupGantt(ByVal ws As Worksheet)
+'--- ガント（parts = True なら品番ガント）---
+Private Sub SetupGantt(ByVal ws As Worksheet, ByVal parts As Boolean)
     Dim b As Object
     ws.Range("A1").Value = "表示開始日"
     ws.Range("A2").Value = "日数"
@@ -197,14 +199,18 @@ Private Sub SetupGantt(ByVal ws As Worksheet)
     InputFill ws.Range("B1:B2")
     ws.Range("A1:A2").Font.Size = 9
     ws.Columns(1).ColumnWidth = 16
-    ws.Columns(2).ColumnWidth = 12
+    ws.Columns(2).ColumnWidth = 14
     ws.Range(ws.Columns(3), ws.Columns(3 + 31 * 24)).ColumnWidth = 2.2
     ws.Rows("1:2").RowHeight = 16
     Set b = ws.Buttons.Add(ws.Cells(1, 3).Left + 4, 2, 90, 28)
     b.Caption = "ガント更新"
     b.OnAction = "DrawGanttButton"
-    ws.Cells(1, 12).Value = "表示開始日が空欄なら今日から。日数は最大31。"
-    ws.Cells(2, 12).Value = "塗り＝処理中　斜線＝取出し待ち（夜間など）　灰色＝稼働時間外　赤＝炉の重なり・治具不足　数字（治具の行）＝使用数　赤い縦線（品番の行）＝納期"
+    ws.Cells(1, 12).Value = "表示開始日が空欄なら今日から。日数は最大31。［ガント更新］で「ガント」と「品番ガント」の両方を描き直します。"
+    If parts Then
+        ws.Cells(2, 12).Value = "1行＝1品番。塗り＝処理中　斜線＝取出し待ち（夜間など）　灰色＝稼働時間外　赤い縦線＝納期　赤字＝納期遅れ"
+    Else
+        ws.Cells(2, 12).Value = "塗り＝処理中　斜線＝取出し待ち（夜間など）　灰色＝稼働時間外　赤＝炉の重なり・治具不足　数字（治具の行）＝使用数"
+    End If
     ws.Range(ws.Cells(1, 12), ws.Cells(2, 12)).Font.Size = 9
     ws.Range(ws.Cells(1, 12), ws.Cells(2, 12)).Font.Color = RGB(89, 89, 89)
     FreezeAt ws, 5, 3
