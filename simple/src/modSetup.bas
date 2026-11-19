@@ -204,7 +204,7 @@ Private Sub SetupGantt(ByVal ws As Worksheet)
     b.Caption = "ガント更新"
     b.OnAction = "DrawGanttButton"
     ws.Cells(1, 12).Value = "表示開始日が空欄なら今日から。日数は最大31。"
-    ws.Cells(2, 12).Value = "塗り＝処理中　斜線＝取出し待ち（夜間など）　灰色＝稼働時間外　赤＝炉の重なり・治具不足　数字（治具の行）＝使用数"
+    ws.Cells(2, 12).Value = "塗り＝処理中　斜線＝取出し待ち（夜間など）　灰色＝稼働時間外　赤＝炉の重なり・治具不足　数字（治具の行）＝使用数　赤い縦線（品番の行）＝納期"
     ws.Range(ws.Cells(1, 12), ws.Cells(2, 12)).Font.Size = 9
     ws.Range(ws.Cells(1, 12), ws.Cells(2, 12)).Font.Color = RGB(89, 89, 89)
     FreezeAt ws, 5, 3

@@ -325,7 +325,7 @@ Public Function CheckAll(Optional ByVal silent As Boolean = True) As Long
                 End If
                 ' 納期遅れ（取出しが納期日の終わりより後）
                 If IsDateV(gV(i, C_DUE)) Then
-                    If gRel(i) > SlotFloor(CDate(Int(CDbl(CDate(gV(i, C_DUE)))) + 1)) Then AddMsg msg, "納期遅れ"
+                    If gRel(i) > DueSlot(i) Then AddMsg msg, "納期遅れ"
                 End If
             End If
         End If
@@ -387,6 +387,7 @@ Public Sub DrawGantt(Optional ByVal show As Boolean = False)
     Dim f As Long, j As Long, i As Long, d As Long, c As Long, x As Long
     Dim a As Long, b As Long, e As Long, r As Long, lastR As Long, v As Long, col As Long
     Dim fRow() As Long, jRow() As Long, fc() As Long, hrs() As Variant
+    Dim pRow As Object, nm As String, lbl As String, late As Boolean, p0 As Long
 
     On Error GoTo EH
     Set ws = ThisWorkbook.Worksheets(SH_GANTT)
@@ -430,7 +431,7 @@ Public Sub DrawGantt(Optional ByVal show As Boolean = False)
         .HorizontalAlignment = xlCenter
         .Interior.Color = RGB(242, 242, 242)
     End With
-    ws.Cells(3, 1).Value = "炉 / 治具"
+    ws.Cells(3, 1).Value = "炉 / 治具 / 品番"
     ws.Cells(4, 1).Value = "（数字＝時）"
     ws.Cells(4, 1).Font.Size = 8
 
@@ -450,6 +451,20 @@ Public Sub DrawGantt(Optional ByVal show As Boolean = False)
         ws.Cells(r, 2).Value = "治具 保有" & gJStock(j)
         r = r + 1
     Next j
+    ' 品番（予約シートに出てくる順）
+    p0 = r
+    Set pRow = CreateObject("Scripting.Dictionary")
+    For i = 1 To gN
+        nm = NzStr(gV(i, C_PART))
+        If nm <> "" Then
+            If Not pRow.Exists(nm) Then
+                pRow(nm) = r
+                ws.Cells(r, 1).Value = nm
+                ws.Cells(r, 2).Value = "品番"
+                r = r + 1
+            End If
+        End If
+    Next i
     lastR = MaxL(r - 1, G_ROW0)
     With ws.Range(ws.Cells(G_ROW0, 1), ws.Cells(lastR, G_COL0 + nC - 1))
         .Font.Size = 7
@@ -459,6 +474,9 @@ Public Sub DrawGantt(Optional ByVal show As Boolean = False)
     ws.Range(ws.Cells(G_ROW0, 1), ws.Cells(lastR, 2)).Font.Size = 9
     If gNJ > 0 Then
         ws.Range(ws.Cells(jRow(1), 1), ws.Cells(jRow(1), G_COL0 + nC - 1)).Borders(xlEdgeTop).Weight = xlMedium
+    End If
+    If pRow.Count > 0 Then
+        ws.Range(ws.Cells(p0, 1), ws.Cells(p0, G_COL0 + nC - 1)).Borders(xlEdgeTop).Weight = xlMedium
     End If
 
     '--- 稼働時間外（灰色）---
@@ -490,34 +508,25 @@ Public Sub DrawGantt(Optional ByVal show As Boolean = False)
     '--- 予約（処理中＝塗り、取出し待ち＝斜線）---
     ReDim fc(1 To MaxL(gNF, 1), 0 To MaxL(nC, 1) - 1)
     For i = 1 To gN
-        If gS(i) >= 0 And gF(i) > 0 Then
-            f = gF(i)
-            col = RowColor(i)
-            e = gS(i) + gH(i)
-            a = MaxL(gS(i), s0) - s0
-            b = MinL(e, s0 + nC) - s0 - 1
-            If a <= b Then
-                ws.Range(ws.Cells(fRow(f), G_COL0 + a), ws.Cells(fRow(f), G_COL0 + b)).Interior.Color = col
-            End If
-            a = MaxL(e, s0) - s0
-            b = MinL(gRel(i), s0 + nC) - s0 - 1
-            If a <= b Then
-                With ws.Range(ws.Cells(fRow(f), G_COL0 + a), ws.Cells(fRow(f), G_COL0 + b)).Interior
-                    .Color = Lighten(col, 0.7)
-                    .Pattern = xlPatternLightUp
-                    .PatternColor = col
-                End With
-            End If
-            a = MaxL(gS(i), s0) - s0
-            b = MinL(gRel(i), s0 + nC) - s0 - 1
-            If a <= b Then
-                With ws.Cells(fRow(f), G_COL0 + a)
-                    .Value = RowLabel(i) & " " & NzStr(gV(i, C_PART)) & " " & NzStr(gV(i, C_PROC))
-                    If IsLocked(i) Then .Font.Bold = True
-                End With
+        If gS(i) >= 0 Then
+            ' 炉の行
+            If gF(i) > 0 Then
+                f = gF(i)
+                PaintBar ws, fRow(f), i, s0, nC, RowLabel(i) & " " & NzStr(gV(i, C_PART)) & " " & NzStr(gV(i, C_PROC)), False
+                a = MaxL(gS(i), s0) - s0
+                b = MinL(gRel(i), s0 + nC) - s0 - 1
                 For x = a To b
                     fc(f, x) = fc(f, x) + 1
                 Next x
+            End If
+            ' 品番の行
+            nm = NzStr(gV(i, C_PART))
+            If nm <> "" Then
+                late = False
+                If IsDateV(gV(i, C_DUE)) Then late = (gRel(i) > DueSlot(i))
+                lbl = RowLabel(i) & " " & NzStr(gV(i, C_PROC)) & "(" & NzStr(gV(i, C_FURN)) & ")"
+                If late Then lbl = lbl & " 納期遅れ"
+                PaintBar ws, pRow(nm), i, s0, nC, lbl, late
             End If
         End If
     Next i
@@ -583,6 +592,21 @@ Public Sub DrawGantt(Optional ByVal show As Boolean = False)
         .LineStyle = xlContinuous
         .Color = RGB(200, 200, 200)
     End With
+    ' 納期（品番の行に、納期日の終わりで赤い縦線）
+    For i = 1 To gN
+        nm = NzStr(gV(i, C_PART))
+        If nm <> "" And IsDateV(gV(i, C_DUE)) Then
+            x = DueSlot(i) - s0
+            If x > 0 And x <= nC Then
+                With ws.Cells(pRow(nm), G_COL0 + x - 1).Borders(xlEdgeRight)
+                    .LineStyle = xlContinuous
+                    .Color = RGB(192, 0, 0)
+                    .Weight = xlThick
+                End With
+            End If
+        End If
+    Next i
+
     x = Int((CDbl(Now) - CDbl(gBase)) * 24) - s0
     If x >= 0 And x < nC Then
         With ws.Range(ws.Cells(4, G_COL0 + x), ws.Cells(lastR, G_COL0 + x)).Borders(xlEdgeLeft)
@@ -603,6 +627,45 @@ EH:
     SpeedOff
     Notify "エラー：" & Err.Description, vbCritical
 End Sub
+
+' 予約 i を1行に描く（処理中＝塗り、取出し待ち＝斜線、先頭にラベル）
+Private Sub PaintBar(ByVal ws As Worksheet, ByVal row As Long, ByVal i As Long, ByVal s0 As Long, _
+                     ByVal nC As Long, ByVal lbl As String, ByVal warn As Boolean)
+    Dim a As Long, b As Long, e As Long, col As Long
+    col = RowColor(i)
+    e = gS(i) + gH(i)
+    a = MaxL(gS(i), s0) - s0
+    b = MinL(e, s0 + nC) - s0 - 1
+    If a <= b Then
+        ws.Range(ws.Cells(row, G_COL0 + a), ws.Cells(row, G_COL0 + b)).Interior.Color = col
+    End If
+    a = MaxL(e, s0) - s0
+    b = MinL(gRel(i), s0 + nC) - s0 - 1
+    If a <= b Then
+        With ws.Range(ws.Cells(row, G_COL0 + a), ws.Cells(row, G_COL0 + b)).Interior
+            .Color = Lighten(col, 0.7)
+            .Pattern = xlPatternLightUp
+            .PatternColor = col
+        End With
+    End If
+    a = MaxL(gS(i), s0) - s0
+    b = MinL(gRel(i), s0 + nC) - s0 - 1
+    If a <= b Then
+        With ws.Cells(row, G_COL0 + a)
+            .Value = lbl
+            If IsLocked(i) Then .Font.Bold = True
+            If warn Then
+                .Font.Bold = True
+                .Font.Color = RGB(192, 0, 0)
+            End If
+        End With
+    End If
+End Sub
+
+' 納期日の終わり（翌日 0:00）のスロット
+Private Function DueSlot(ByVal i As Long) As Long
+    DueSlot = SlotFloor(CDate(Int(CDbl(CDate(gV(i, C_DUE)))) + 1))
+End Function
 
 Private Function DayHasWork(ByVal s As Long) As Boolean
     Dim h As Long
