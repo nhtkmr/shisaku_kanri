@@ -1,0 +1,483 @@
+<title>試作日程 簡易版 VBA解説</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&family=Noto+Sans+JP:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: 1カラムの技術解説。概要資料（簡易版_概要.html）と同じ色・書体で、コードと表を中心に並べる */
+:root{
+  --bg:#f5f6f8; --surface:#ffffff; --fg:#1d232b; --muted:#5d6876; --line:#d9dee5;
+  --accent:#d4621c; --accent-soft:#fbe6d8;
+  --steel:#2f5f8a; --steel-soft:#dde8f3;
+  --ok:#2e7d4f; --ng:#c62828; --ng-soft:#fde2e2;
+  --off:#e6e9ee; --input:#fff6d6;
+  --code-bg:#f0f2f5; --code-fg:#24303d; --kw:#2f5f8a; --cm:#6b7684; --str:#a24a14;
+  --f-head:"BIZ UDPGothic","Noto Sans JP",system-ui,sans-serif;
+  --f-body:"Noto Sans JP",system-ui,sans-serif;
+  --f-mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#14181d; --surface:#1c2229; --fg:#e6eaef; --muted:#9aa5b2; --line:#2f3740;
+  --accent:#f08a4b; --accent-soft:#3a2518; --steel:#7fb0de; --steel-soft:#1d2d3d;
+  --ok:#6cc58f; --ng:#ff7b7b; --ng-soft:#3d1f22; --off:#262d35; --input:#3a3420;
+  --code-bg:#11161b; --code-fg:#d7dee6; --kw:#7fb0de; --cm:#8592a0; --str:#f0a070; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#14181d; --surface:#1c2229; --fg:#e6eaef; --muted:#9aa5b2; --line:#2f3740;
+  --accent:#f08a4b; --accent-soft:#3a2518; --steel:#7fb0de; --steel-soft:#1d2d3d;
+  --ok:#6cc58f; --ng:#ff7b7b; --ng-soft:#3d1f22; --off:#262d35; --input:#3a3420;
+  --code-bg:#11161b; --code-fg:#d7dee6; --kw:#7fb0de; --cm:#8592a0; --str:#f0a070; color-scheme:dark}
+
+body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:15px;line-height:1.75}
+.wrap{max-width:980px;margin:0 auto;padding-block:40px 72px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
+  display:flex;flex-direction:column;gap:48px}
+h1,h2,h3{font-family:var(--f-head);text-wrap:balance;margin:0;line-height:1.4}
+h1{font-size:30px}
+h2{font-size:21px;display:flex;align-items:baseline;gap:10px}
+h2 .no{font-family:var(--f-mono);font-size:13px;color:var(--accent);letter-spacing:.05em}
+h3{font-size:16px}
+p{margin:0}
+.lead{color:var(--muted);max-width:66ch}
+section{display:flex;flex-direction:column;gap:16px;min-width:0}
+.sub{display:flex;flex-direction:column;gap:12px;min-width:0}
+code,.mono{font-family:var(--f-mono);font-size:.9em}
+:not(pre) > code{background:var(--code-bg);padding:1px 5px;border-radius:4px;color:var(--code-fg)}
+a{color:var(--steel)}
+
+/* ヘッダー */
+header{display:flex;flex-direction:column;gap:12px}
+.kicker{font-family:var(--f-mono);font-size:12px;color:var(--accent);letter-spacing:.06em}
+.toc{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0;list-style:none}
+.toc a{display:inline-flex;gap:6px;align-items:baseline;text-decoration:none;color:var(--fg);font-size:13px;
+  border:1px solid var(--line);background:var(--surface);border-radius:6px;padding:4px 10px}
+.toc a span{font-family:var(--f-mono);font-size:11px;color:var(--accent)}
+.toc a:hover,.toc a:focus-visible{border-color:var(--accent);outline:none}
+
+/* 表 */
+.scroll{overflow-x:auto;min-width:0}
+table{border-collapse:collapse;font-size:13.5px;width:100%;background:var(--surface)}
+th,td{border:1px solid var(--line);padding:7px 10px;text-align:left;vertical-align:top}
+th{background:var(--off);font-weight:700;font-size:12.5px;white-space:nowrap}
+td:first-child{white-space:nowrap}
+td.ng{color:var(--ng)}
+
+/* コード */
+pre{margin:0;background:var(--code-bg);color:var(--code-fg);border:1px solid var(--line);border-radius:8px;
+  padding:14px 16px;overflow-x:auto;font-family:var(--f-mono);font-size:13px;line-height:1.6;tab-size:4}
+pre .k{color:var(--kw);font-weight:600}
+pre .c{color:var(--cm)}
+pre .s{color:var(--str)}
+.cap{font-size:12.5px;color:var(--muted)}
+
+/* 注記ボックス */
+.note{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:12px 16px;display:flex;flex-direction:column;gap:6px}
+.note b{font-family:var(--f-head)}
+.note ul{margin:0;padding-left:20px}
+
+/* 図：スロット */
+.fig{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:14px 16px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.fig svg{width:100%;height:auto;min-width:640px;display:block}
+.fig .t{font-family:var(--f-mono);font-size:11px;fill:var(--muted)}
+.fig .tl{font-family:var(--f-body);font-size:12px;fill:var(--fg)}
+.fig .tw{font-family:var(--f-body);font-size:11.5px;fill:#fff;font-weight:700}
+.fig .off{fill:var(--off)}
+.fig .work{fill:var(--surface);stroke:var(--line)}
+.fig .proc{fill:var(--accent)}
+.fig .wait{fill:url(#hatch)}
+.fig .hatch-line{stroke:var(--accent);stroke-width:2}
+.fig .hatch-bg{fill:var(--accent-soft)}
+.fig .axis{stroke:var(--line);stroke-width:1}
+.fig .mark{stroke:var(--fg);stroke-width:1.5}
+
+/* 図：列を詰める */
+.cols{display:flex;gap:2px;align-items:stretch;min-width:560px}
+.cols div{display:flex;align-items:center;justify-content:center;height:30px;font-family:var(--f-mono);font-size:11px;border-radius:3px}
+.cols .w{flex:1 1 0;background:var(--steel-soft);color:var(--steel)}
+.cols .n{flex:0 0 22px;background:var(--off);color:var(--muted)}
+.cols .h{flex:0 0 48px;background:var(--off);color:var(--muted)}
+.cols .gap{flex:0 0 10px;background:none}
+.cols-row{display:flex;flex-direction:column;gap:6px}
+.cols-row .lbl{font-size:12.5px;color:var(--muted)}
+
+/* 流れ */
+.flow{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:0;counter-reset:f}
+.flow li{display:grid;grid-template-columns:28px 1fr;gap:12px;padding:10px 0;border-bottom:1px dashed var(--line)}
+.flow li:last-child{border-bottom:none}
+.flow li::before{counter-increment:f;content:counter(f);width:24px;height:24px;border-radius:50%;background:var(--accent);color:#fff;
+  font-family:var(--f-mono);font-size:12px;display:flex;align-items:center;justify-content:center;margin-top:2px}
+.flow b{font-family:var(--f-head)}
+.flow span{color:var(--muted);font-size:14px}
+
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+.two > *{min-width:0}
+footer{color:var(--muted);font-size:13px}
+@media (prefers-reduced-motion: reduce){*{scroll-behavior:auto}}
+html{scroll-behavior:smooth}
+</style>
+
+<div class="wrap">
+
+<header>
+  <div class="kicker">simple/src/modMain.bas ・ 約1400行 ・ 1モジュール</div>
+  <h1>試作日程 簡易版 VBA解説</h1>
+  <p class="lead">VBA を読んで直したい人向けの解説です。画面の使い方は <code>simple/README.md</code>、考え方の全体像は「試作日程 簡易版」の概要資料にあります。</p>
+  <ul class="toc">
+    <li><a href="#s1"><span>01</span>全体の構成</a></li>
+    <li><a href="#s2"><span>02</span>スロット</a></li>
+    <li><a href="#s3"><span>03</span>データの持ち方</a></li>
+    <li><a href="#s4"><span>04</span>処理の流れ</a></li>
+    <li><a href="#s5"><span>05</span>関数一覧</a></li>
+    <li><a href="#s6"><span>06</span>よくある直し方</a></li>
+    <li><a href="#s7"><span>07</span>作り直しと差し替え</a></li>
+    <li><a href="#s8"><span>08</span>書くときの注意</a></li>
+  </ul>
+</header>
+
+<!-- 01 -->
+<section id="s1">
+  <h2><span class="no">01</span>全体の構成</h2>
+  <div class="scroll"><table>
+    <tr><th>ファイル</th><th>役割</th><th>ブックに残るか</th></tr>
+    <tr><td><code>simple/src/modMain.bas</code></td><td>本体。ボタンから呼ばれる処理と、割付・チェック・ガント描画のすべて</td><td>残る</td></tr>
+    <tr><td><code>simple/src/modSetup.bas</code></td><td>新しいブックを作るときだけ使う（シート・見出し・入力規則・ボタン・サンプルデータ）</td><td>作成後に削除</td></tr>
+    <tr><td><code>simple/build.ps1</code></td><td>上の2つを Excel に読み込ませてブックを作る PowerShell</td><td>―</td></tr>
+  </table></div>
+  <p>ブックの中の VBA は <b>modMain の1モジュールだけ</b>です。</p>
+
+  <div class="two">
+    <div class="sub">
+      <h3>シートと定数</h3>
+      <div class="scroll"><table>
+        <tr><th>シート</th><th>定数</th><th>中身</th></tr>
+        <tr><td>予約</td><td><code>SH_RSV</code></td><td>1行＝熱処理1回。3行目が見出し、4行目からデータ</td></tr>
+        <tr><td>ガント</td><td><code>SH_GANTT</code></td><td>行＝炉と治具。夜・休日は1列に詰める</td></tr>
+        <tr><td>品番ガント</td><td><code>SH_PGANTT</code></td><td>行＝品番</td></tr>
+        <tr><td>月間</td><td><code>SH_MONTH</code></td><td>1列＝1日</td></tr>
+        <tr><td>設定</td><td><code>SH_SET</code></td><td>炉 A:C、治具 E:F、稼働 H:I、休日 K</td></tr>
+      </table></div>
+    </div>
+    <div class="sub">
+      <h3>ボタンと呼ばれる処理</h3>
+      <div class="scroll"><table>
+        <tr><th>ボタン</th><th>マクロ → 中でやること</th></tr>
+        <tr><td>自動割付</td><td><code>AutoSchedule</code> → <code>CheckAll</code> → <code>DrawGantt</code></td></tr>
+        <tr><td>チェック</td><td><code>CheckButton</code>：<code>CheckAll</code> → <code>DrawGantt</code> → 件数を表示</td></tr>
+        <tr><td>ガント更新</td><td><code>DrawGantt</code>：ガント3枚を描き直す</td></tr>
+        <tr><td>← 前週 / 次週 →</td><td><code>PrevWeek</code> / <code>NextWeek</code>：B1 を ±7日</td></tr>
+        <tr><td>今日</td><td><code>GoToday</code>：B1 を空欄に戻す</td></tr>
+      </table></div>
+    </div>
+  </div>
+</section>
+
+<!-- 02 -->
+<section id="s2">
+  <h2><span class="no">02</span>時間を「スロット」で扱う</h2>
+  <p>日時をそのまま比べると、日付の計算や小数の誤差で間違いやすくなります。そこで、<b>基準日 <code>gBase</code> の 0:00 から何時間目か</b>という整数（スロット）に直して計算します。スロット 8 は基準日の 8:00、スロット 32 は翌日の 8:00 です。</p>
+
+  <div class="fig">
+    <div class="scroll">
+    <svg viewBox="0 0 900 150" role="img" aria-label="金曜8時に開始し20時に終了、取出しは月曜8時になる例">
+      <defs>
+        <pattern id="hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+          <rect class="hatch-bg" width="8" height="8"/>
+          <line class="hatch-line" x1="0" y1="0" x2="0" y2="8"/>
+        </pattern>
+      </defs>
+      <!-- 帯：金 0-24, 土日（詰めて表示）, 月 0-12 。1時間=20px（金）、土日は2日で100px、月は 1時間=20px -->
+      <rect class="off"  x="20"  y="40" width="160" height="34"/>
+      <rect class="work" x="180" y="40" width="180" height="34"/>
+      <rect class="off"  x="360" y="40" width="140" height="34"/>
+      <rect class="off"  x="500" y="40" width="120" height="34"/>
+      <rect class="off"  x="620" y="40" width="160" height="34"/>
+      <rect class="work" x="780" y="40" width="100" height="34"/>
+      <!-- バー -->
+      <rect class="proc" x="180" y="46" width="240" height="22" rx="3"/>
+      <text class="tw" x="190" y="61">処理 12h（s 〜 e）</text>
+      <rect class="wait" x="420" y="46" width="360" height="22" rx="3"/>
+      <text class="tl" x="500" y="61">取出し待ち（e 〜 rel）</text>
+      <!-- 目盛 -->
+      <line class="mark" x1="180" y1="30" x2="180" y2="84"/>
+      <line class="mark" x1="420" y1="30" x2="420" y2="84"/>
+      <line class="mark" x1="780" y1="30" x2="780" y2="84"/>
+      <text class="tl" x="174" y="24">s＝金 8:00</text>
+      <text class="tl" x="404" y="24">e＝金 20:00</text>
+      <text class="tl" x="730" y="24">rel＝月 8:00</text>
+      <text class="t" x="20"  y="100">金 0:00</text>
+      <text class="t" x="352" y="100">17:00</text>
+      <text class="t" x="530" y="100">土</text>
+      <text class="t" x="680" y="100">日</text>
+      <text class="t" x="790" y="100">月 8:00〜</text>
+      <text class="tl" x="20" y="132">炉と治具は s 〜 rel の間ふさがる。灰色＝人がいない時間（夜・休日）</text>
+    </svg>
+    </div>
+  </div>
+
+  <div class="scroll"><table>
+    <tr><th>関数</th><th>役割</th></tr>
+    <tr><td><code>SlotFloor(日時)</code></td><td>日時 → スロット（切り捨て）。開始や納期の変換に使う</td></tr>
+    <tr><td><code>SlotCeil(日時)</code></td><td>日時 → スロット（切り上げ）。「今」や着手可能日の変換に使う</td></tr>
+    <tr><td><code>SlotDate(t)</code></td><td>スロット → 日時。シートに書き戻すときに使う</td></tr>
+    <tr><td><code>IsWorkTime(t)</code></td><td>その1時間が稼働時間か（<code>gWork(t)</code> を見るだけ）</td></tr>
+  </table></div>
+  <p class="cap">基準日 <code>gBase</code> は、予約シートに出てくる一番早い日付（着手可能日・開始・納期）と今日のうち早いほう。期間 <code>gSlots</code> は一番遅い日付の180日先まで（<code>LoadSettings</code> の中）。</p>
+
+  <div class="sub">
+    <h3>取出し時刻 <code>CalcRel</code></h3>
+    <p>終了 e から1時間ずつ進めて、最初に人がいる時刻を探します。</p>
+<pre><span class="k">Private Function</span> CalcRel(<span class="k">ByVal</span> s <span class="k">As Long</span>, <span class="k">ByVal</span> h <span class="k">As Long</span>) <span class="k">As Long</span>
+    t = s + h
+    <span class="k">Do While</span> t &lt; gSlots
+        <span class="k">If</span> IsWorkTime(t) <span class="k">Or</span> IsWorkTime(t - 1) <span class="k">Then Exit Do</span>   <span class="c">' 稼働中、または終業時刻ちょうど</span>
+        t = t + 1
+    <span class="k">Loop</span>
+    CalcRel = t
+<span class="k">End Function</span></pre>
+    <p><code>IsWorkTime(t - 1)</code> があるので、17:00 ちょうどに終わった処理はその場で取り出せます。20:00 に終わると夜は誰もいないので、翌朝 8:00（週末なら月曜 8:00）が取出しになります。</p>
+  </div>
+</section>
+
+<!-- 03 -->
+<section id="s3">
+  <h2><span class="no">03</span>データの持ち方（モジュール変数）</h2>
+  <p>すべての処理は、最初に <code>LoadSettings</code> でシートを読んで配列に入れてから計算します。セルを1つずつ読み書きすると遅いためです。</p>
+  <div class="two">
+    <div class="sub">
+      <h3>設定から</h3>
+      <div class="scroll"><table>
+        <tr><th>変数</th><th>中身</th></tr>
+        <tr><td><code>gNF</code> <code>gFName()</code> <code>gFOK()</code></td><td>炉の数・名前・使用可否（×なら False）</td></tr>
+        <tr><td><code>gNJ</code> <code>gJName()</code> <code>gJStock()</code></td><td>治具の数・名前・保有数</td></tr>
+        <tr><td><code>gWork(t)</code></td><td>スロット t が稼働時間か（始業・終業・土日・休日一覧から）</td></tr>
+      </table></div>
+      <h3>使用状況（割付・チェック・ガント共通）</h3>
+      <div class="scroll"><table>
+        <tr><th>変数</th><th>中身</th></tr>
+        <tr><td><code>gFBusy(炉, t)</code></td><td>0＝空き、&gt;0＝使っている予約の番号 i</td></tr>
+        <tr><td><code>gJUse(治具, t)</code></td><td>その時間に使っている個数の合計</td></tr>
+      </table></div>
+    </div>
+    <div class="sub">
+      <h3>予約から（i＝予約シートの何行目か。1＝4行目）</h3>
+      <div class="scroll"><table>
+        <tr><th>変数</th><th>中身</th></tr>
+        <tr><td><code>gN</code></td><td>予約の行数（最後に何か書いてある行まで）</td></tr>
+        <tr><td><code>gV(i, 列)</code></td><td>予約シートの値そのまま（列は <code>C_PART</code> などの定数）</td></tr>
+        <tr><td><code>gF(i)</code> / <code>gJ(i)</code></td><td>炉・治具の番号。0＝空欄、-1＝設定に無い名前</td></tr>
+        <tr><td><code>gQ(i)</code></td><td>治具の個数（空欄は1）</td></tr>
+        <tr><td><code>gH(i)</code></td><td>処理時間（1時間単位に切り上げ）</td></tr>
+        <tr><td><code>gReady(i)</code></td><td>着手可能日のスロット（空欄は -1）</td></tr>
+        <tr><td><code>gS(i)</code> / <code>gRel(i)</code></td><td>開始と取出しのスロット（未定は -1）</td></tr>
+      </table></div>
+    </div>
+  </div>
+  <p><code>Mark i, s, rel</code> を呼ぶと、予約 i の s〜rel を <code>gFBusy</code> と <code>gJUse</code> に書き込み、<code>gS(i)</code> と <code>gRel(i)</code> を入れます。</p>
+</section>
+
+<!-- 04 -->
+<section id="s4">
+  <h2><span class="no">04</span>処理の流れ</h2>
+
+  <div class="sub">
+    <h3>4-1. 自動割付 <code>AutoSchedule</code></h3>
+    <ol class="flow">
+      <li><div><b>設定と予約を読む</b><br><span><code>LoadSettings</code></span></div></li>
+      <li><div><b>ロック○の行を先に「使用中」にする</b><br><span><code>RegisterStarts True</code></span></div></li>
+      <li><div><b>残りを並べる</b><br><span>優先 → 納期 → 行番号（<code>SortRows</code> / <code>RowLess</code>）</span></div></li>
+      <li><div><b>1行ずつ、一番早く置ける時間を探す</b><br><span><code>CanTry</code> で条件を確かめ、着手可能日と「今」の遅いほうから1時間ずつ <code>CanPlace</code> → 置けたら <code>Mark</code></span></div></li>
+      <li><div><b>開始を書き戻し、チェックとガント</b><br><span>置けなかった行は 開始・終了・取出し を消す → <code>CheckAll True</code> → <code>DrawGantt False</code></span></div></li>
+    </ol>
+<pre><span class="c">' CanPlace の中身</span>
+<span class="k">If Not</span> IsWorkTime(s) <span class="k">Then Exit Function</span>                         <span class="c">' 投入は人がいる時間だけ</span>
+rel = CalcRel(s, gH(i))
+<span class="k">For</span> t = s <span class="k">To</span> rel - 1
+    <span class="k">If</span> gFBusy(f, t) &lt;&gt; 0 <span class="k">Then Exit Function</span>                     <span class="c">' 炉が使用中</span>
+    <span class="k">If</span> gJUse(j, t) + gQ(i) &gt; gJStock(j) <span class="k">Then Exit Function</span>     <span class="c">' 治具が足りない</span>
+<span class="k">Next</span>
+CanPlace = <span class="k">True</span></pre>
+    <div class="note">
+      <b>ポイント</b>
+      <ul>
+        <li>炉は予約シートで選んだものに固定です。別の炉には移しません。</li>
+        <li>一番早い空きに順番に入れる方法（貪欲法）です。全体の最適は狙いませんが、そのぶん結果が読みやすくなります。</li>
+        <li>「今」より前には入れません（<code>nowS = SlotCeil(Now)</code>）。</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="sub">
+    <h3>4-2. チェック <code>CheckAll</code></h3>
+    <p><code>RegisterStarts False</code> で、開始が入っている行を<b>全部</b>登録してから1行ずつ判定します。手で開始を書き換えた行もここで反映されます。複数あるときは「・」でつなぎます（<code>AddMsg</code>）。終了・取出しもここで計算して書きます。</p>
+    <div class="scroll"><table>
+      <tr><th>判定</th><th>コードの条件</th><th>チェック列の表示</th></tr>
+      <tr><td>入力不足</td><td>炉・処理時間・着手可能日のどれかが空</td><td class="ng">入力不足</td></tr>
+      <tr><td>未登録</td><td><code>gF(i) = -1</code> / <code>gJ(i) = -1</code></td><td class="ng">炉が未登録 / 治具が未登録</td></tr>
+      <tr><td>使用不可</td><td><code>gFOK(炉) = False</code></td><td class="ng">炉が使用不可</td></tr>
+      <tr><td>個数オーバー</td><td><code>gQ(i) &gt; gJStock(治具)</code></td><td class="ng">個数が保有数より多い</td></tr>
+      <tr><td>未割付</td><td>開始が空</td><td class="ng">未割付</td></tr>
+      <tr><td>時間外</td><td><code>Not IsWorkTime(gS(i))</code></td><td class="ng">時間外</td></tr>
+      <tr><td>着手前</td><td><code>gS(i) &lt; gReady(i)</code></td><td class="ng">着手可能日より前</td></tr>
+      <tr><td>炉の重なり</td><td>同じ炉の別の行 k と <code>gS(k) &lt; gRel(i) And gS(i) &lt; gRel(k)</code></td><td class="ng">炉重複(No.k)</td></tr>
+      <tr><td>治具不足</td><td>s〜rel のどこかで <code>gJUse &gt; 保有数</code></td><td class="ng">治具不足(治具名)</td></tr>
+      <tr><td>納期遅れ</td><td><code>gRel(i) &gt; DueSlot(i)</code>（納期日の翌日 0:00）</td><td class="ng">納期遅れ</td></tr>
+    </table></div>
+    <p class="cap">色：ロック行は水色、未割付は黄色、問題ありは赤。戻り値は問題のある行の数。</p>
+  </div>
+
+  <div class="sub">
+    <h3>4-3. ガント <code>DrawGantt</code></h3>
+    <p><code>DrawSheet(ガント)</code>、<code>DrawSheet(品番ガント)</code>、<code>DrawMonth()</code> の順に呼びます。どれも先頭で <code>LoadSettings</code> → <code>RegisterStarts False</code> を行うので、シートの今の内容がそのまま描かれます。</p>
+
+    <h3>夜・休日を詰める：<code>BuildColumns</code></h3>
+    <p>スロット（1時間）とシートの列は1対1ではありません。対応表を作ってから描きます。</p>
+    <div class="fig">
+      <div class="scroll cols-row">
+        <div class="lbl">平日（8:00〜17:00 稼働）＝ 11列</div>
+        <div class="cols">
+          <div class="n">夜</div><div class="w">8</div><div class="w">9</div><div class="w">10</div><div class="w">11</div><div class="w">12</div><div class="w">13</div><div class="w">14</div><div class="w">15</div><div class="w">16</div><div class="n">夜</div>
+          <div class="gap"></div><div class="h">休</div><div class="h">休</div>
+        </div>
+        <div class="lbl">0:00〜7:59 → 1列、稼働9時間 → 9列、17:00〜23:59 → 1列。休日は1日まるごと1列。</div>
+      </div>
+    </div>
+<pre><span class="c">' 新しい列にする条件（それ以外の稼働時間外は前の列にまとめる）</span>
+<span class="k">If Not</span> compress <span class="k">Or</span> IsWorkTime(t) <span class="k">Or</span> x = 0 <span class="k">Or</span> (t <span class="k">Mod</span> 24 = 0) <span class="k">Then</span>
+    col = col + 1                       <span class="c">' 稼働時間・表示の先頭・日の始まり</span>
+<span class="k">ElseIf</span> IsWorkTime(t - 1) <span class="k">Then</span>
+    col = col + 1                       <span class="c">' 稼働時間外に入った最初の1時間</span>
+<span class="k">End If</span>
+gSCol(x) = col</pre>
+    <div class="scroll"><table>
+      <tr><th>変数</th><th>中身</th></tr>
+      <tr><td><code>gSCol(x)</code></td><td>表示開始から x 時間目が何列目か（<code>ColOf(x)</code> でシートの列番号に）</td></tr>
+      <tr><td><code>gCHour(c)</code></td><td>列 c の時刻（-1＝夜や休日をまとめた列）</td></tr>
+      <tr><td><code>gNCol</code></td><td>列の数</td></tr>
+    </table></div>
+    <p class="cap">設定シート I7 が × なら毎時間が新しい列（従来の1時間1列）。重なりの判定（<code>fc</code>）や治具の割り当てはスロットのまま計算し、描くときだけ列に直す。</p>
+
+    <div class="two">
+      <div class="sub">
+        <h3>バー：<code>PaintBar</code></h3>
+        <p>1件の予約を1行に描きます。炉・治具・品番のどの行もこの関数です。</p>
+        <ul style="margin:0;padding-left:20px">
+          <li>s〜e：塗りつぶし（予約ごとの色 <code>RowColor(i)</code>）</li>
+          <li>e〜rel：同じ色を薄くした斜線（取出し待ち）</li>
+          <li>先頭のセルにラベル（ロック行は太字、納期遅れは赤字）</li>
+        </ul>
+      </div>
+      <div class="sub">
+        <h3>治具の行：<code>AssignJigLanes</code></h3>
+        <ol style="margin:0;padding-left:20px">
+          <li>表示期間にかかる予約を開始順に並べる</li>
+          <li>空いているレーン（前の取出しが済んだ行）に、個数の分だけ入れる</li>
+          <li>保有数で足りないとレーンが増え、「治具 不足」の行として赤で描く</li>
+        </ol>
+        <p class="cap"><code>jN(治具)</code>＝行数、<code>lanes(i)</code>＝予約 i が使うレーン（"1,2" の形）</p>
+      </div>
+      <div class="sub">
+        <h3>月間：<code>DrawMonth</code></h3>
+        <p>1列＝1日。日ごとに [ds, ds+24) にかかる予約を集めます。</p>
+        <ul style="margin:0;padding-left:20px">
+          <li>炉の行：処理がかかる品番を「/」でつなぐ。取出し待ちだけの日は斜線、重なりは赤</li>
+          <li>品番の行：その日の処理名。納期日に赤い右罫線、納期遅れは赤字</li>
+        </ul>
+      </div>
+      <div class="sub">
+        <h3>表示開始日：<code>StartDate</code></h3>
+        <p>B1 に日付があればそれを使います。空欄なら、ガントと品番ガントは前日、月間は今週の月曜から。<code>PrevWeek</code> / <code>NextWeek</code> / <code>GoToday</code> は、開いているガント系シートの B1 を書き換えてから <code>DrawGantt</code> を呼びます。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 05 -->
+<section id="s5">
+  <h2><span class="no">05</span>関数一覧（modMain）</h2>
+  <div class="scroll"><table>
+    <tr><th>分類</th><th>関数</th><th>説明</th></tr>
+    <tr><td rowspan="3">入口</td><td><code>AutoScheduleButton</code> <code>CheckButton</code> <code>DrawGanttButton</code></td><td>ボタン用。<code>gSpeed</code> を0に戻してから本体を呼ぶ</td></tr>
+    <tr><td><code>PrevWeek</code> <code>NextWeek</code> <code>GoToday</code></td><td>表示期間を動かす</td></tr>
+    <tr><td><code>SetQuiet</code> <code>LastMessage</code></td><td>テストやビルドで、メッセージボックスを出さずに結果の文だけ取る</td></tr>
+    <tr><td rowspan="8">割付・チェック</td><td><code>AutoSchedule</code></td><td>自動割付の本体</td></tr>
+    <tr><td><code>CanTry(i)</code></td><td>自動で置く条件がそろっているか</td></tr>
+    <tr><td><code>CanPlace(i, s, rel)</code></td><td>s に置けるか。置けるなら取出し rel を返す</td></tr>
+    <tr><td><code>Mark(i, s, rel)</code></td><td>炉と治具を使用中にする</td></tr>
+    <tr><td><code>RegisterStarts(lockedOnly)</code></td><td>開始が入っている行を登録（True ならロック行だけ）</td></tr>
+    <tr><td><code>SortRows</code> <code>RowLess</code></td><td>優先 → 納期 → 行番号 で並べる（挿入ソート）</td></tr>
+    <tr><td><code>CheckAll(silent)</code></td><td>チェックの本体</td></tr>
+    <tr><td><code>AddMsg</code> <code>RowLabel</code></td><td>チェック文をつなぐ／「No.3」のような名前</td></tr>
+    <tr><td rowspan="9">ガント</td><td><code>DrawGantt(show)</code></td><td>3枚を描き直す。show=True なら描いたシートを表示</td></tr>
+    <tr><td><code>DrawSheet(名前, parts)</code></td><td>時間ガント。parts=False でガント、True で品番ガント</td></tr>
+    <tr><td><code>DrawMonth</code></td><td>月間ガント</td></tr>
+    <tr><td><code>BuildColumns</code> <code>ColOf</code> <code>FirstSlotOfCol</code></td><td>スロットと列の対応表（夜・休日を詰める）</td></tr>
+    <tr><td><code>AssignJigLanes</code></td><td>治具のレーン割り当て</td></tr>
+    <tr><td><code>PaintBar</code></td><td>1件分のバーを描く</td></tr>
+    <tr><td><code>PartNote</code> <code>DueSlot</code> <code>DayHasWork</code></td><td>品番の B 列の文／納期日の終わりのスロット／その日に稼働があるか</td></tr>
+    <tr><td><code>RowColor</code> <code>Lighten</code></td><td>予約ごとの色／薄い色</td></tr>
+    <tr><td><code>StartDate</code> <code>ShiftStart</code> <code>GanttSheetOrDefault</code></td><td>表示開始日と移動</td></tr>
+    <tr><td rowspan="6">読み込み・時間・小物</td><td><code>LoadSettings(extra)</code></td><td>設定と予約を読んで配列を作る。extra は表示開始日（期間をそこまで広げる）</td></tr>
+    <tr><td><code>LastDataRow</code> <code>RowBlank</code> <code>IsLocked</code></td><td>予約の最終行／空行か／ロックか</td></tr>
+    <tr><td><code>IsWorkTime</code> <code>CalcRel</code></td><td>稼働時間か／取出し時刻</td></tr>
+    <tr><td><code>SlotFloor</code> <code>SlotCeil</code> <code>SlotDate</code> <code>HourOf</code></td><td>日時とスロットの変換、「8:00」から時を取り出す</td></tr>
+    <tr><td><code>NzStr</code> <code>NzNum</code> <code>IsDateV</code> <code>MaxL</code> <code>MinL</code></td><td>空欄やエラー値でも落ちないための小物</td></tr>
+    <tr><td><code>SpeedOn</code> <code>SpeedOff</code> <code>Notify</code></td><td>画面更新を止める／戻す（入れ子でも回数で管理）、メッセージ</td></tr>
+  </table></div>
+</section>
+
+<!-- 06 -->
+<section id="s6">
+  <h2><span class="no">06</span>よくある直し方</h2>
+  <div class="scroll"><table>
+    <tr><th>やりたいこと</th><th>直す場所</th></tr>
+    <tr><td>予約シートに列を足す</td><td><code>C_*</code> 定数と <code>N_COLS</code>（modMain）、<code>SetupReserve</code> の見出しと幅（modSetup）。今あるブックでは、列を挿入したあと定数を合わせる</td></tr>
+    <tr><td>優先の付け方を変える</td><td><code>RowLess</code></td></tr>
+    <tr><td>取出しのルールを変える（夜間も取り出せる、など）</td><td><code>CalcRel</code></td></tr>
+    <tr><td>炉が空いていれば別の炉に移したい</td><td><code>AutoSchedule</code> の枠探しで、<code>gF(i)</code> の代わりに候補の炉を順に試す（<code>CanPlace</code> に炉の番号を渡すように変える）</td></tr>
+    <tr><td>治具の使用後に待ち時間を入れる</td><td><code>Mark</code> と <code>CanPlace</code> の治具の範囲を <code>rel + 待ち時間</code> まで延ばす</td></tr>
+    <tr><td>チェックの項目を足す</td><td><code>CheckAll</code> の中で <code>AddMsg msg, "…"</code> を足す</td></tr>
+    <tr><td>ガントの色を変える</td><td><code>RowColor</code> のパレット、<code>PaintBar</code>。灰色は <code>RGB(230, 230, 230)</code></td></tr>
+    <tr><td>月間の最大日数を変える</td><td><code>M_MAXDAYS</code></td></tr>
+  </table></div>
+</section>
+
+<!-- 07 -->
+<section id="s7">
+  <h2><span class="no">07</span>作り直しとソースの差し替え</h2>
+  <div class="two">
+    <div class="sub">
+      <h3>ブックを作り直す（サンプルデータに戻る）</h3>
+<pre>cd simple
+powershell -ExecutionPolicy Bypass -File build.ps1 -Force</pre>
+      <ul style="margin:0;padding-left:20px">
+        <li>Excel の「VBA プロジェクト オブジェクト モデルへのアクセスを信頼する」を有効にしておく</li>
+        <li>ブックを Excel で開いたままだと上書きできない</li>
+      </ul>
+    </div>
+    <div class="sub">
+      <h3>使っているブックの VBA だけ差し替える（データを残す）</h3>
+      <ol style="margin:0;padding-left:20px">
+        <li><code>modMain.bas</code> を <b>Shift_JIS（cp932）・改行 CRLF</b> で保存し直す（ソースは UTF-8 なので、そのままでは文字化けする）</li>
+        <li>VBA エディタ（Alt+F11）で modMain を右クリック →［解放］（エクスポートはしない）</li>
+        <li>［ファイル］→［ファイルのインポート］で、保存し直した modMain.bas を読み込む</li>
+        <li>シートやボタンを足した変更（例：月間シート）のときは、modSetup の該当部分を手で行うか、作り直したブックに予約・設定の行をコピーする</li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<!-- 08 -->
+<section id="s8">
+  <h2><span class="no">08</span>書くときの注意</h2>
+  <div class="scroll"><table>
+    <tr><th>注意</th><th>理由・やり方</th></tr>
+    <tr><td>Shift_JIS にない文字は使わない</td><td>◀ ▶ などはボタンで「?」に化ける。← → や ○ × は大丈夫</td></tr>
+    <tr><td>1行の If に詰め込まない</td><td><code>If a Then b Else c</code> 程度まで。それ以上はブロックの If にする</td></tr>
+    <tr><td>配列のインデックスを連ねない</td><td><code>a(i)(j)</code> の形は避け、一度変数に入れてから使う</td></tr>
+    <tr><td><code>And</code> は両辺を必ず評価する</td><td><code>If gF(i) &gt; 0 And gFOK(gF(i))</code> は gF(i)=0 のとき範囲外エラーになる。If を2段に分ける</td></tr>
+    <tr><td>画面更新は <code>SpeedOn</code> / <code>SpeedOff</code> で囲む</td><td>エラー処理（<code>EH:</code>）では <code>gSpeed = 1 : SpeedOff</code> で必ず戻す</td></tr>
+    <tr><td>メッセージは <code>Notify</code> で出す</td><td>自動テストでは <code>SetQuiet True</code> にすると止まらずに流せる</td></tr>
+  </table></div>
+</section>
+
+<footer>同じ内容の Markdown 版：<code>docs/簡易版_VBA解説.md</code></footer>
+
+</div>
