@@ -1,0 +1,346 @@
+<title>試作日程 簡易版</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&family=Noto+Sans+JP:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: 1カラムの技術資料。セクションごとに図（シート見本・フロー・ガント）を挟む */
+:root{
+  --bg:#f5f6f8; --surface:#ffffff; --fg:#1d232b; --muted:#5d6876; --line:#d9dee5;
+  --accent:#d4621c;      /* 炉の色 */
+  --accent-soft:#fbe6d8;
+  --steel:#2f5f8a;       /* 治具・情報 */
+  --steel-soft:#dde8f3;
+  --ok:#2e7d4f; --ng:#c62828; --ng-soft:#fde2e2;
+  --off:#e6e9ee;         /* 稼働時間外 */
+  --input:#fff6d6;
+  --f-head:"BIZ UDPGothic","Noto Sans JP",system-ui,sans-serif;
+  --f-body:"Noto Sans JP",system-ui,sans-serif;
+  --f-mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#14181d; --surface:#1c2229; --fg:#e6eaef; --muted:#9aa5b2; --line:#2f3740;
+  --accent:#f08a4b; --accent-soft:#3a2518; --steel:#7fb0de; --steel-soft:#1d2d3d;
+  --ok:#6cc58f; --ng:#ff7b7b; --ng-soft:#3d1f22; --off:#262d35; --input:#3a3420; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#14181d; --surface:#1c2229; --fg:#e6eaef; --muted:#9aa5b2; --line:#2f3740;
+  --accent:#f08a4b; --accent-soft:#3a2518; --steel:#7fb0de; --steel-soft:#1d2d3d;
+  --ok:#6cc58f; --ng:#ff7b7b; --ng-soft:#3d1f22; --off:#262d35; --input:#3a3420; color-scheme:dark}
+
+body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:15px;line-height:1.7}
+.wrap{max-width:1040px;margin:0 auto;padding-block:40px 64px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
+  display:flex;flex-direction:column;gap:44px}
+h1,h2,h3{font-family:var(--f-head);text-wrap:balance;margin:0;line-height:1.35}
+h1{font-size:30px}
+h2{font-size:21px;display:flex;align-items:baseline;gap:10px}
+h2 .no{font-family:var(--f-mono);font-size:13px;color:var(--accent);letter-spacing:.05em}
+h3{font-size:16px}
+p{margin:0}
+.lead{color:var(--muted);max-width:62ch}
+.mono{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+section{display:flex;flex-direction:column;gap:16px}
+
+/* 方針 */
+.policy{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.policy div{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:14px 16px;display:flex;flex-direction:column;gap:4px}
+.policy b{font-family:var(--f-head);font-size:15px}
+.policy span{color:var(--muted);font-size:13.5px}
+
+/* シート見本 */
+.sheets{display:grid;grid-template-columns:1fr;gap:18px}
+.sheet{background:var(--surface);border:1px solid var(--line);border-radius:8px;overflow:hidden;min-width:0}
+.sheet-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line)}
+.tab{font-family:var(--f-mono);font-size:12px;padding:2px 8px;border-radius:4px;background:var(--steel-soft);color:var(--steel)}
+.sheet-head span{color:var(--muted);font-size:13px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;font-size:12.5px;width:100%}
+th,td{border:1px solid var(--line);padding:5px 8px;white-space:nowrap;text-align:left}
+th{background:var(--off);font-weight:700;font-size:12px}
+td.in{background:var(--input)}
+td.auto{color:var(--steel)}
+td.c{text-align:center}
+td.ng{background:var(--ng-soft);color:var(--ng)}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:12.5px;color:var(--muted);padding:10px 16px}
+.legend i{display:inline-block;width:12px;height:12px;border:1px solid var(--line);vertical-align:-1px;margin-right:5px}
+.mini{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:0}
+.mini > div{min-width:0}
+.mini > div + div{border-left:1px solid var(--line)}
+.mini h3{font-size:13px;padding:10px 16px 6px}
+
+/* 手順 */
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;counter-reset:s}
+.steps div{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:12px 14px;display:flex;flex-direction:column;gap:4px}
+.steps b{font-family:var(--f-head)}
+.steps b::before{counter-increment:s;content:counter(s);display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;
+  background:var(--accent);color:var(--surface);font-family:var(--f-mono);font-size:12px;margin-right:8px}
+.steps span{font-size:13px;color:var(--muted)}
+
+/* フロー図 */
+.flow-box{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:16px}
+.flow svg{display:block;width:100%;height:auto;min-width:640px}
+.flow{overflow-x:auto}
+.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
+.rule{border-left:3px solid var(--accent);padding:4px 0 4px 12px;display:flex;flex-direction:column;gap:2px}
+.rule b{font-family:var(--f-head);font-size:14px}
+.rule span{font-size:13.5px;color:var(--muted)}
+
+/* ガント */
+.gantt{display:grid;grid-template-columns:120px repeat(48,minmax(9px,1fr));font-size:11px;min-width:640px}
+.gantt .lbl{padding:3px 8px;border-bottom:1px solid var(--line);white-space:nowrap;font-family:var(--f-mono)}
+.gantt .hd{grid-column:span 24;text-align:center;font-weight:700;border-bottom:1px solid var(--line);border-left:1px solid var(--muted);padding:3px 0}
+.gantt .cell{border-bottom:1px solid var(--line);height:24px}
+.gantt .offc{background:var(--off)}
+.bar{border-radius:3px;margin:3px 0;color:#fff;font-size:10.5px;padding:0 4px;overflow:hidden;white-space:nowrap;line-height:18px}
+.b1{background:var(--accent)} .b2{background:var(--steel)} .b3{background:#7a6bb5} .bng{background:var(--ng)}
+.bj{background:var(--steel-soft);color:var(--steel);border:1px solid var(--steel)}
+.bwait{background:repeating-linear-gradient(135deg,var(--accent-soft) 0 5px,var(--surface) 5px 10px);color:var(--muted);border:1px dashed var(--muted)}
+
+/* VBA */
+.code-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:16px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.fn{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;font-size:13.5px}
+.fn code{font-family:var(--f-mono);font-size:12.5px;color:var(--accent);white-space:nowrap}
+ol.build{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px;font-size:14px}
+ol.build span{color:var(--muted);font-size:13px}
+
+/* 比較 */
+.cmp td:first-child{font-weight:700}
+.cmp td{white-space:normal;font-size:13px;vertical-align:top}
+.cmp th:nth-child(3),.cmp td:nth-child(3){background:var(--accent-soft)}
+.foot{color:var(--muted);font-size:13px}
+</style>
+
+<div class="wrap">
+
+<header style="display:flex;flex-direction:column;gap:10px">
+  <span class="mono" style="color:var(--accent);font-size:13px;letter-spacing:.08em">熱処理 試作日程管理 ／ 簡易版</span>
+  <h1>炉と治具を選んで、時間を入れるだけの日程表</h1>
+  <p class="lead">工程テンプレートは使いません。1行が熱処理1回分の予約です。炉と治具は登録した中からプルダウンで選び、処理時間は手で入れます。ボタンを押すと、炉と治具が重ならない一番早い時間に入ります。</p>
+</header>
+
+<section>
+  <h2><span class="no">01</span>方針</h2>
+  <div class="policy">
+    <div><b>テンプレートなし</b><span>工程の流れは登録しない。1行＝熱処理1回。前後の作業は着手可能日で調整する。</span></div>
+    <div><b>炉・治具はプルダウン</b><span>設定シートに登録したものだけ選べる。炉の自動選択はしない。</span></div>
+    <div><b>処理時間は手入力</b><span>段取りや昇温を含めた炉の占有時間（h）をそのまま入れる。</span></div>
+    <div><b>シート3枚・VBAは1モジュール</b><span>設定／予約／ガント。マクロは「自動割付」「チェック」「ガント更新」の3つだけ。</span></div>
+  </div>
+</section>
+
+<section>
+  <h2><span class="no">02</span>シート構成</h2>
+  <div class="sheets">
+
+    <div class="sheet">
+      <div class="sheet-head"><span class="tab">設定</span><b>炉・治具・稼働時間を登録</b><span>ここに書いたものが予約シートのプルダウンになる</span></div>
+      <div class="mini">
+        <div><h3>炉</h3><div class="scroll"><table>
+          <tr><th>炉名</th><th>使用可否</th><th>メモ</th></tr>
+          <tr><td class="in">真空炉1号</td><td class="in c">○</td><td class="in">〜1200℃</td></tr>
+          <tr><td class="in">雰囲気炉(N2)</td><td class="in c">○</td><td class="in">〜1000℃</td></tr>
+          <tr><td class="in">焼戻し炉</td><td class="in c">○</td><td class="in">〜700℃</td></tr>
+        </table></div></div>
+        <div><h3>治具</h3><div class="scroll"><table>
+          <tr><th>治具名</th><th>保有数</th></tr>
+          <tr><td class="in">焼入れラック</td><td class="in c mono">2</td></tr>
+          <tr><td class="in">真空トレイ</td><td class="in c mono">1</td></tr>
+          <tr><td class="in">焼戻しカゴ</td><td class="in c mono">4</td></tr>
+        </table></div></div>
+        <div><h3>稼働時間・休日</h3><div class="scroll"><table>
+          <tr><th>項目</th><th>値</th></tr>
+          <tr><td>始業</td><td class="in mono">8:00</td></tr>
+          <tr><td>終業</td><td class="in mono">17:00</td></tr>
+          <tr><td>休日</td><td class="in">土日＋下の日付一覧</td></tr>
+          <tr><td>休日一覧</td><td class="in mono">12/29, 12/30, 12/31 …</td></tr>
+        </table></div></div>
+      </div>
+    </div>
+
+    <div class="sheet">
+      <div class="sheet-head"><span class="tab">予約</span><b>1行＝熱処理1回</b><span>黄色を入力。開始・終了はマクロが入れる（手で直してもよい）</span></div>
+      <div class="scroll"><table>
+        <tr><th>No</th><th>品番</th><th>処理</th><th>炉 ▼</th><th>治具 ▼</th><th>個数</th><th>処理時間(h)</th><th>着手可能日</th><th>納期</th><th>優先</th><th>開始</th><th>終了</th><th>ロック</th><th>チェック</th></tr>
+        <tr><td class="mono">1</td><td class="in">A-1001</td><td class="in">焼入れ</td><td class="in">雰囲気炉(N2)</td><td class="in">焼入れラック</td><td class="in c mono">1</td><td class="in c mono">7</td><td class="in mono">11/20</td><td class="in mono">11/26</td><td class="in c mono">2</td><td class="auto mono">11/20 08:00</td><td class="auto mono">11/20 15:00</td><td class="c"></td><td></td></tr>
+        <tr><td class="mono">2</td><td class="in">B-2001</td><td class="in">真空焼入れ</td><td class="in">真空炉1号</td><td class="in">真空トレイ</td><td class="in c mono">1</td><td class="in c mono">12</td><td class="in mono">11/20</td><td class="in mono">11/25</td><td class="in c mono">1</td><td class="auto mono">11/20 08:00</td><td class="auto mono">11/20 20:00</td><td class="c">○</td><td></td></tr>
+        <tr><td class="mono">3</td><td class="in">A-1002</td><td class="in">焼入れ</td><td class="in">雰囲気炉(N2)</td><td class="in">焼入れラック</td><td class="in c mono">2</td><td class="in c mono">7</td><td class="in mono">11/20</td><td class="in mono">11/27</td><td class="in c mono">3</td><td class="auto mono">11/20 15:00</td><td class="auto mono">11/20 22:00</td><td class="c"></td><td></td></tr>
+        <tr><td class="mono">4</td><td class="in">A-1001</td><td class="in">焼戻し</td><td class="in">焼戻し炉</td><td class="in">焼戻しカゴ</td><td class="in c mono">1</td><td class="in c mono">5</td><td class="in mono">11/21</td><td class="in mono">11/26</td><td class="in c mono">2</td><td class="auto mono">11/24 08:00</td><td class="auto mono">11/24 13:00</td><td class="c"></td><td></td></tr>
+        <tr><td class="mono">5</td><td class="in">C-3001</td><td class="in">焼鈍</td><td class="in">真空炉1号</td><td class="in">真空トレイ</td><td class="in c mono">1</td><td class="in c mono">10</td><td class="in mono">11/20</td><td class="in mono">11/21</td><td class="in c mono">3</td><td class="auto mono">11/24 08:00</td><td class="auto mono">11/24 18:00</td><td class="c"></td><td class="ng">納期遅れ</td></tr>
+      </table></div>
+      <div class="legend"><span><i style="background:var(--input)"></i>手入力</span><span><i style="background:var(--surface);border-color:var(--steel)"></i>マクロが計算（青字）</span><span><i style="background:var(--ng-soft)"></i>問題あり</span><span>ロック＝○の行は自動割付で動かない</span></div>
+    </div>
+
+    <div class="sheet">
+      <div class="sheet-head"><span class="tab">ガント</span><b>1列＝1時間、行＝炉と治具</b><span>灰色＝稼働時間外、赤＝重なり・不足</span></div>
+      <div class="scroll" style="padding:12px 16px">
+        <div class="gantt" id="gantt"></div>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<section>
+  <h2><span class="no">03</span>使い方の流れ</h2>
+  <div class="steps">
+    <div><b>登録</b><span>設定シートに炉・治具・保有数・稼働時間・休日を書く（最初だけ）</span></div>
+    <div><b>入力</b><span>予約シートに品番・炉・治具・処理時間・着手可能日・納期・優先度を書く</span></div>
+    <div><b>自動割付</b><span>ロックしていない行の開始・終了が埋まる</span></div>
+    <div><b>確認・手直し</b><span>ガントを見て、直したい行は開始を書き換えてロックに○</span></div>
+    <div><b>チェック</b><span>重なり・治具不足・時間外・納期遅れがチェック列に出る</span></div>
+  </div>
+</section>
+
+<section>
+  <h2><span class="no">04</span>自動割付のロジック</h2>
+  <div class="flow-box flow">
+    <svg viewBox="0 0 900 330" role="img" aria-label="自動割付のフロー図">
+      <defs>
+        <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--muted)"/></marker>
+      </defs>
+      <style>
+        .bx{fill:var(--surface);stroke:var(--line);stroke-width:1.5}
+        .bxa{fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5}
+        .bxs{fill:var(--steel-soft);stroke:var(--steel);stroke-width:1.5}
+        .t{font-family:var(--f-body);font-size:14px;fill:var(--fg);font-weight:700}
+        .s{font-family:var(--f-body);font-size:12px;fill:var(--muted)}
+        .ln{stroke:var(--muted);stroke-width:1.5;fill:none}
+        .lb{font-family:var(--f-body);font-size:12px;fill:var(--muted)}
+      </style>
+      <!-- row 1 -->
+      <rect class="bx" x="10" y="20" width="200" height="70" rx="8"/>
+      <text class="t" x="24" y="48">① 設定を読む</text>
+      <text class="s" x="24" y="70">炉・治具・稼働時間・休日</text>
+      <path class="ln" d="M210 55 H 240" marker-end="url(#ar)"/>
+      <rect class="bx" x="242" y="20" width="200" height="70" rx="8"/>
+      <text class="t" x="256" y="48">② ロック行を先に登録</text>
+      <text class="s" x="256" y="70">○の行は動かさず「使用中」に</text>
+      <path class="ln" d="M442 55 H 472" marker-end="url(#ar)"/>
+      <rect class="bx" x="474" y="20" width="200" height="70" rx="8"/>
+      <text class="t" x="488" y="48">③ 残りを並べる</text>
+      <text class="s" x="488" y="70">優先 → 納期 → 行番号の順</text>
+      <path class="ln" d="M674 55 H 704" marker-end="url(#ar)"/>
+      <rect class="bxa" x="706" y="20" width="184" height="70" rx="8"/>
+      <text class="t" x="720" y="48">④ 1行ずつ置く</text>
+      <text class="s" x="720" y="70">下の「枠さがし」を繰り返す</text>
+      <!-- row 2: 枠さがし -->
+      <path class="ln" d="M798 90 V 130 H 120 V 150" marker-end="url(#ar)"/>
+      <rect class="bxs" x="20" y="152" width="200" height="64" rx="8"/>
+      <text class="t" x="34" y="178">開始候補 s</text>
+      <text class="s" x="34" y="199">着手可能日の始業から</text>
+      <path class="ln" d="M220 184 H 250" marker-end="url(#ar)"/>
+      <rect class="bx" x="252" y="152" width="190" height="64" rx="8"/>
+      <text class="t" x="266" y="178">稼働時間内？</text>
+      <text class="s" x="266" y="199">投入は人がいる時間だけ</text>
+      <path class="ln" d="M442 184 H 472" marker-end="url(#ar)"/>
+      <rect class="bx" x="474" y="152" width="200" height="64" rx="8"/>
+      <text class="t" x="488" y="178">炉が空いている？</text>
+      <text class="s" x="488" y="199">s 〜 取出し まで</text>
+      <path class="ln" d="M674 184 H 704" marker-end="url(#ar)"/>
+      <rect class="bx" x="706" y="152" width="184" height="64" rx="8"/>
+      <text class="t" x="720" y="178">治具が足りる？</text>
+      <text class="s" x="720" y="199">使用数＋個数 ≦ 保有数</text>
+      <!-- yes -->
+      <path class="ln" d="M798 216 V 256" marker-end="url(#ar)"/>
+      <text class="lb" x="806" y="242">すべて はい</text>
+      <rect class="bxa" x="620" y="258" width="270" height="62" rx="8"/>
+      <text class="t" x="634" y="284">決定：開始・終了を書く</text>
+      <text class="s" x="634" y="305">炉と治具を「使用中」に登録して次の行へ</text>
+      <!-- no loop -->
+      <path class="ln" d="M347 216 V 289 H 120 V 218" marker-end="url(#ar)"/>
+      <path class="ln" d="M579 216 V 289 H 347"/>
+      <text class="lb" x="132" y="282">いいえ → s を1時間進める</text>
+    </svg>
+  </div>
+  <div class="rules">
+    <div class="rule"><b>終了 ＝ 開始 ＋ 処理時間</b><span>炉は投入したら時間外も連続で動く前提。処理時間は手入力の値をそのまま使う。</span></div>
+    <div class="rule"><b>夜に終わったら翌朝まで使用中</b><span>取り出せるのは稼働時間内（終業時刻ちょうども可）。それまで炉と治具は空かない。</span></div>
+    <div class="rule"><b>炉は選んだものだけ</b><span>別の炉が空いていても移さない。空かないときは人が炉を選び直す。</span></div>
+    <div class="rule"><b>前後の工程は着手可能日で</b><span>同じ品番の焼入れ→焼戻しなどは、2行目の着手可能日を1行目より後にして順番を守る。</span></div>
+  </div>
+</section>
+
+<section>
+  <h2><span class="no">05</span>チェックする内容</h2>
+  <div class="scroll"><table>
+    <tr><th>種類</th><th>判定</th><th>表示</th></tr>
+    <tr><td>炉の重なり</td><td>同じ炉で 開始〜取出し が他の行と交わる</td><td class="ng">炉重複(No.3)</td></tr>
+    <tr><td>治具不足</td><td>同じ時間の使用数の合計が保有数を超える</td><td class="ng">治具不足(焼入れラック)</td></tr>
+    <tr><td>時間外の投入</td><td>開始が休日・稼働時間外</td><td class="ng">時間外</td></tr>
+    <tr><td>納期遅れ</td><td>取出しが納期日の終わりより後</td><td class="ng">納期遅れ</td></tr>
+    <tr><td>入力不足</td><td>炉・処理時間・着手可能日が空</td><td class="ng">入力不足</td></tr>
+  </table></div>
+</section>
+
+<section>
+  <h2><span class="no">06</span>VBA の構成と作る順番</h2>
+  <div class="code-grid">
+    <div class="card">
+      <h3>モジュール1つ（modMain）</h3>
+      <div class="fn">
+        <code>LoadSettings</code><span>設定シートを読み、稼働時間の表（1時間ごとの○×）と、炉・治具の使用表を空で作る</span>
+        <code>IsWorkTime(t)</code><span>その1時間が稼働時間か（休日・始業・終業から判定）</span>
+        <code>CanPlace(行, s)</code><span>s に置いたとき、炉が空き・治具が足りるか</span>
+        <code>Mark(行, s)</code><span>炉と治具を「使用中」に登録</span>
+        <code>AutoSchedule</code><span>【ボタン】ロック行の登録 → 並べ替え → 1行ずつ枠さがし → 書き戻し</span>
+        <code>CheckAll</code><span>【ボタン】全行を登録しながら重なり・不足・遅れを判定し、チェック列に書く</span>
+        <code>DrawGantt</code><span>【ボタン】予約シートからガントを塗り直す</span>
+      </div>
+    </div>
+    <div class="card">
+      <h3>作る順番</h3>
+      <ol class="build">
+        <li>設定・予約シートを手で作り、プルダウン（入力規則）を設定 <span>— 炉と治具の列を設定シートの一覧に紐づける</span></li>
+        <li><span class="mono">LoadSettings</span> と <span class="mono">IsWorkTime</span> <span>— 休日と時間の判定を確かめる</span></li>
+        <li><span class="mono">CanPlace</span> と <span class="mono">Mark</span> <span>— 2行を同じ炉に入れて重ならないこと</span></li>
+        <li><span class="mono">AutoSchedule</span> <span>— ロック行が動かないこと</span></li>
+        <li><span class="mono">CheckAll</span> <span>— わざと重ねて赤になること</span></li>
+        <li><span class="mono">DrawGantt</span> と ボタン配置</li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2><span class="no">07</span>今の版との違い</h2>
+  <div class="scroll"><table class="cmp">
+    <tr><th>項目</th><th>今の版</th><th>簡易版</th></tr>
+    <tr><td>工程</td><td>工程テンプレで「前加工→焼入れ→焼戻し→検査」を自動展開</td><td>テンプレなし。熱処理1回を1行で入力</td></tr>
+    <tr><td>炉</td><td>候補・温度・雰囲気から一番早く空く炉を自動で選ぶ</td><td>プルダウンで選んだ炉に固定</td></tr>
+    <tr><td>時間</td><td>テンプレの時間＋炉ごとの段取り時間</td><td>処理時間を手入力（段取り込み）</td></tr>
+    <tr><td>治具</td><td>複数種類・使用後の待ち時間あり</td><td>1行1種類・個数のみ（待ち時間なし）</td></tr>
+    <tr><td>カレンダー</td><td>日ごとの表＋炉停止の表</td><td>始業・終業・休日一覧だけ（炉停止は使用可否を×にする）</td></tr>
+    <tr><td>シート / VBA</td><td>10シート / 10モジュール</td><td>3シート / 1モジュール</td></tr>
+    <tr><td>依頼の受付</td><td>依頼票の取り込み、閲覧用ファイル出力、空き検索</td><td>なし（予約シートに直接書く）</td></tr>
+  </table></div>
+  <p class="foot">足りなくなったら、炉の自動選択 → 治具の待ち時間 → 工程テンプレ の順に今の版の機能を戻していけます。</p>
+</section>
+
+</div>
+
+<script>
+// ガントの見本（2日分 = 48列）。灰色は8:00〜17:00以外
+(function(){
+  var g=document.getElementById('gantt'); if(!g) return;
+  function el(cls,txt,style){var d=document.createElement('div');d.className=cls;if(txt)d.textContent=txt;if(style)d.setAttribute('style',style);g.appendChild(d);return d;}
+  el('lbl','');
+  el('hd','11/20(金)'); el('hd','11/21(土)');
+  var rows=[
+    {n:'真空炉1号', bars:[[8,20,'b2','No.2 真空焼入れ'],[20,48,'bwait','取出し待ち（月曜朝まで）']]},
+    {n:'雰囲気炉(N2)', bars:[[8,15,'b1','No.1 焼入れ'],[15,22,'b3','No.3 焼入れ'],[22,48,'bwait','取出し待ち']]},
+    {n:'焼戻し炉', bars:[]},
+    {n:'焼入れラック(2)', bars:[[8,15,'bj','1'],[15,48,'bj','2']]},
+    {n:'真空トレイ(1)', bars:[[8,48,'bj','1']]}
+  ];
+  rows.forEach(function(r,ri){
+    el('lbl',r.n,'grid-row:'+(ri+2));
+    for(var h=0;h<48;h++){
+      var hr=h%24, off=(h>=24)||hr<8||hr>=17;
+      el('cell'+(off?' offc':''),'','grid-row:'+(ri+2)+';grid-column:'+(h+2));
+    }
+    r.bars.forEach(function(b){
+      el('bar '+b[2],b[3],'grid-row:'+(ri+2)+';grid-column:'+(b[0]+2)+' / '+(b[1]+2)+';position:relative;z-index:1');
+    });
+  });
+})();
+</script>
