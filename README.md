@@ -19,3 +19,7 @@ powershell -ExecutionPolicy Bypass -File build.ps1 -Force
 運用を始めた後は、VBA エディタで該当モジュールを削除し、`src` の .bas をインポートし直してください
 （.bas は UTF-8 なので、インポート前に Shift_JIS で保存し直す必要があります）。
 Excel の「VBA プロジェクト オブジェクト モデルへのアクセスを信頼する」が必要です。
+
+## 簡易版
+`simple\試作日程_簡易版.xlsm` … テンプレートなし・炉と治具はプルダウン・処理時間は手入力の簡易版（シート3枚、VBA 1モジュール）。
+詳しくは `simple\README.md`。
