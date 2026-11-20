@@ -33,15 +33,14 @@ Public Const C_FURN As Long = 4
 Public Const C_JIG As Long = 5
 Public Const C_QTY As Long = 6
 Public Const C_HOURS As Long = 7
-Public Const C_READY As Long = 8
-Public Const C_DUE As Long = 9
-Public Const C_PRI As Long = 10
-Public Const C_START As Long = 11
-Public Const C_END As Long = 12
-Public Const C_REL As Long = 13
-Public Const C_LOCK As Long = 14
-Public Const C_CHECK As Long = 15
-Public Const N_COLS As Long = 15
+Public Const C_DUE As Long = 8
+Public Const C_PRI As Long = 9
+Public Const C_START As Long = 10
+Public Const C_END As Long = 11
+Public Const C_REL As Long = 12
+Public Const C_LOCK As Long = 13
+Public Const C_CHECK As Long = 14
+Public Const N_COLS As Long = 14
 Public Const LOCK_MARK As String = "○"
 
 ' ガントシート
@@ -77,7 +76,6 @@ Private gF() As Long          ' 炉の番号  0=空欄 / -1=未登録
 Private gJ() As Long          ' 治具の番号 0=空欄 / -1=未登録
 Private gQ() As Long          ' 治具の個数
 Private gH() As Long          ' 処理時間(h)
-Private gReady() As Long      ' 着手可能スロット -1=空欄
 Private gS() As Long          ' 開始スロット -1=なし
 Private gRel() As Long        ' 取出しスロット
 
@@ -120,7 +118,7 @@ End Function
 '==========================================================
 Public Sub AutoSchedule()
     Dim ws As Worksheet, ord() As Long, n As Long, k As Long, i As Long, r As Long
-    Dim s As Long, s0 As Long, rel As Long, nowS As Long, nOK As Long, nNG As Long, nIssue As Long
+    Dim s As Long, rel As Long, nowS As Long, nOK As Long, nNG As Long, nIssue As Long
 
     On Error GoTo EH
     If Not LoadSettings() Then Notify gErr, vbExclamation: Exit Sub
@@ -147,9 +145,7 @@ Public Sub AutoSchedule()
         gS(i) = -1
         gRel(i) = -1
         If CanTry(i) Then
-            s0 = gReady(i)
-            If s0 < nowS Then s0 = nowS
-            For s = s0 To gSlots - 1
+            For s = nowS To gSlots - 1
                 If CanPlace(i, s, rel) Then
                     Mark i, s, rel
                     Exit For
@@ -188,7 +184,7 @@ End Sub
 
 ' 自動で置ける条件がそろっているか
 Private Function CanTry(ByVal i As Long) As Boolean
-    If gF(i) <= 0 Or gH(i) <= 0 Or gReady(i) < 0 Or gJ(i) < 0 Then Exit Function
+    If gF(i) <= 0 Or gH(i) <= 0 Or gJ(i) < 0 Then Exit Function
     If Not gFOK(gF(i)) Then Exit Function
     If gJ(i) > 0 Then
         If gQ(i) > gJStock(gJ(i)) Then Exit Function
@@ -291,7 +287,7 @@ Public Function CheckAll(Optional ByVal silent As Boolean = True) As Long
         r = R_ROW0 + i - 1
         msg = ""
         If Not RowBlank(i) Then
-            If gF(i) = 0 Or gH(i) <= 0 Or gReady(i) < 0 Then AddMsg msg, "入力不足"
+            If gF(i) = 0 Or gH(i) <= 0 Then AddMsg msg, "入力不足"
             If gF(i) = -1 Then AddMsg msg, "炉が未登録"
             If gJ(i) = -1 Then AddMsg msg, "治具が未登録"
             If gF(i) > 0 Then
@@ -309,7 +305,6 @@ Public Function CheckAll(Optional ByVal silent As Boolean = True) As Long
                 End If
             Else
                 If Not IsWorkTime(gS(i)) Then AddMsg msg, "時間外"
-                If gReady(i) >= 0 And gS(i) < gReady(i) Then AddMsg msg, "着手可能日より前"
                 ' 炉の重なり
                 If gF(i) > 0 Then
                     For k = 1 To gN
@@ -1147,6 +1142,81 @@ Private Function Lighten(ByVal c As Long, ByVal k As Double) As Long
 End Function
 
 '==========================================================
+' カレンダー入力（日付のセルをダブルクリック）
+'   各シートの Worksheet_BeforeDoubleClick から呼ぶ（build.ps1 が入れる）
+'   対象：予約の納期・開始（開始は時刻も）、設定の休日一覧、ガント系の B1
+'   戻り値 True = 処理した（通常のセル編集はしない）
+'==========================================================
+Public Function OnDateDoubleClick(ByVal ws As Worksheet, ByVal Target As Range) As Boolean
+    Dim c As Range, kind As Long, st As Long, v As Variant, n As Long
+
+    If Target.Cells.Count <> 1 Then Exit Function
+    Set c = Target
+    Select Case ws.Name
+    Case SH_RSV
+        If c.Row < R_ROW0 Then Exit Function
+        If c.Column = C_DUE Then
+            kind = 1
+        ElseIf c.Column = C_START Then
+            kind = 2
+        Else
+            Exit Function
+        End If
+    Case SH_SET
+        If c.Column <> 11 Or c.Row < S_ROW0 Or c.Row >= S_ROW0 + S_HOLROWS Then Exit Function
+        kind = 3
+    Case SH_GANTT, SH_PGANTT, SH_MONTH
+        If c.Address <> "$B$1" Then Exit Function
+        kind = 4
+    Case Else
+        Exit Function
+    End Select
+    OnDateDoubleClick = True
+
+    st = PickDate(c.Value, (kind = 2), v)
+    If st = 0 Then Exit Function
+    If st = 1 Then c.Value = v Else c.ClearContents
+
+    gSpeed = 0
+    Select Case kind
+    Case 2
+        ' 開始を変えたら［チェック］と同じ（終了・取出し・チェック列・ガントを更新）
+        n = CheckAll()
+        If n >= 0 Then DrawGantt False
+    Case 4
+        DrawGantt True
+    End Select
+End Function
+
+' カレンダーを出す。戻り値 0 = キャンセル / 1 = 選んだ（result に日付） / 2 = クリア
+Private Function PickDate(ByVal cur As Variant, ByVal withTime As Boolean, ByRef result As Variant) As Long
+    Dim f As Object, ws As Worksheet, hol As Object, v As Variant, i As Long, hs As Long, he As Long
+
+    Set ws = ThisWorkbook.Worksheets(SH_SET)
+    hs = HourOf(ws.Range("I4").Value, 8)
+    he = HourOf(ws.Range("I5").Value, 17)
+    If he > 24 Then he = 24
+    If hs < 0 Or he <= hs Then
+        hs = 0
+        he = 24
+    End If
+    Set hol = CreateObject("Scripting.Dictionary")
+    v = ws.Range(ws.Cells(S_ROW0, 11), ws.Cells(S_ROW0 + S_HOLROWS - 1, 11)).Value
+    For i = 1 To S_HOLROWS
+        If IsDateV(v(i, 1)) Then hol(CLng(Int(CDbl(CDate(v(i, 1)))))) = True
+    Next i
+
+    Set f = VBA.UserForms.Add("frmCalendar")
+    If Not IsDateV(cur) Then cur = Empty
+    f.Setup cur, withTime, hs, he, hol
+    f.Show
+    PickDate = f.GetState()
+    result = f.GetResult()
+    f.Cleanup
+    Unload f
+End Function
+
+'==========================================================
 ' 設定と予約を読む
 '==========================================================
 Private Function LoadSettings(Optional ByVal extra As Variant) As Boolean
@@ -1225,7 +1295,7 @@ Private Function LoadSettings(Optional ByVal extra As Variant) As Boolean
         End If
     End If
     For i = 1 To gN
-        For Each c In Array(C_READY, C_START, C_DUE)
+        For Each c In Array(C_START, C_DUE)
             If IsDateV(gV(i, c)) Then
                 x = CDbl(CDate(gV(i, c)))
                 If x < minD Then minD = x
@@ -1252,7 +1322,6 @@ Private Function LoadSettings(Optional ByVal extra As Variant) As Boolean
         ReDim gJ(1 To gN)
         ReDim gQ(1 To gN)
         ReDim gH(1 To gN)
-        ReDim gReady(1 To gN)
         ReDim gS(1 To gN)
         ReDim gRel(1 To gN)
         For i = 1 To gN
@@ -1276,7 +1345,6 @@ Private Function LoadSettings(Optional ByVal extra As Variant) As Boolean
             If gQ(i) < 1 Then gQ(i) = 1
             x = NzNum(gV(i, C_HOURS), 0)
             If x > 0 Then gH(i) = -Int(-x) Else gH(i) = 0
-            If IsDateV(gV(i, C_READY)) Then gReady(i) = SlotCeil(CDate(gV(i, C_READY))) Else gReady(i) = -1
             gS(i) = -1
             gRel(i) = -1
         Next i
@@ -1290,7 +1358,7 @@ End Function
 Private Function LastDataRow(ByVal ws As Worksheet) As Long
     Dim c As Variant, r As Long, m As Long
     m = R_ROW0 - 1
-    For Each c In Array(C_PART, C_PROC, C_FURN, C_JIG, C_HOURS, C_READY, C_DUE, C_START, C_LOCK)
+    For Each c In Array(C_PART, C_PROC, C_FURN, C_JIG, C_HOURS, C_DUE, C_START, C_LOCK)
         r = ws.Cells(ws.Rows.Count, CLng(c)).End(xlUp).Row
         If r > m Then m = r
     Next c

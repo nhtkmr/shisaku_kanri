@@ -10,11 +10,13 @@
 
 | ファイル | 役割 | ブックに残るか |
 |---|---|---|
-| `simple/src/modMain.bas` | 本体。ボタンから呼ばれる処理と、割付・チェック・ガント描画のすべて（約1400行） | 残る |
+| `simple/src/modMain.bas` | 本体。ボタンから呼ばれる処理と、割付・チェック・ガント描画のすべて（約1500行） | 残る |
+| `simple/src/frmCalendar.txt` | カレンダーの UserForm `frmCalendar` のコード（ボタンはコードで並べる） | 残る |
+| `simple/src/clsCalDay.cls` | カレンダーの日付ボタン1個のクリックを受けるクラス | 残る |
 | `simple/src/modSetup.bas` | 新しいブックを作るときだけ使う（シート・見出し・入力規則・ボタン・サンプルデータ） | 作成後に削除 |
-| `simple/build.ps1` | 上の2つを Excel に読み込ませてブックを作る PowerShell | ― |
+| `simple/build.ps1` | 上のものを Excel に読み込ませてブックを作る PowerShell。各シートにダブルクリックのイベントも入れる | ― |
 
-ブックの中の VBA は **modMain の1モジュールだけ**です。
+ブックの中の VBA は **modMain（本体）、frmCalendar と clsCalDay（カレンダー）、各シートの3行のイベント**です。
 
 ### シートと役割
 
@@ -35,6 +37,7 @@
 | ガント更新 | `DrawGanttButton` → `DrawGantt` | 3枚のガントを描き直す |
 | ← 前週 / 次週 → | `PrevWeek` / `NextWeek` | 表示中のガント系シートの B1 を ±7日 → `DrawGantt` |
 | 今日 | `GoToday` | B1 を空欄に戻す → `DrawGantt` |
+| （日付のセルをダブルクリック） | 各シートの `Worksheet_BeforeDoubleClick` → `OnDateDoubleClick` | カレンダーを出して値を書く（4-4） |
 
 ---
 
@@ -51,11 +54,11 @@
 | 関数 | 役割 |
 |---|---|
 | `SlotFloor(日時)` | 日時 → スロット（切り捨て）。開始や納期の変換に使う |
-| `SlotCeil(日時)` | 日時 → スロット（切り上げ）。「今」や着手可能日の変換に使う |
+| `SlotCeil(日時)` | 日時 → スロット（切り上げ）。「今」の変換に使う |
 | `SlotDate(t)` | スロット → 日時。シートに書き戻すときに使う |
 | `IsWorkTime(t)` | その1時間が稼働時間か（`gWork(t)` を見るだけ） |
 
-基準日 `gBase` は、予約シートに出てくる一番早い日付（着手可能日・開始・納期）と今日のうち早いほうです。期間 `gSlots` は一番遅い日付の180日先まで取っています（`LoadSettings` の中）。
+基準日 `gBase` は、予約シートに出てくる一番早い日付（開始・納期）と今日のうち早いほうです。期間 `gSlots` は一番遅い日付の180日先まで取っています（`LoadSettings` の中）。
 
 ### 1件の予約が占める時間
 
@@ -102,7 +105,6 @@ End Function
 | `gF(i)` / `gJ(i)` | 炉・治具の番号。0＝空欄、-1＝設定に無い名前 |
 | `gQ(i)` | 治具の個数（空欄は1） |
 | `gH(i)` | 処理時間（1時間単位に切り上げ） |
-| `gReady(i)` | 着手可能日のスロット（空欄は -1） |
 | `gS(i)` / `gRel(i)` | 開始と取出しのスロット（未定は -1） |
 
 ### 使用状況（割付・チェック・ガントで共通）
@@ -125,8 +127,8 @@ LoadSettings                       ' ① 設定と予約を読む
 RegisterStarts True                ' ② ロック○の行を先に「使用中」にする
 ord() ← ロックしていない行          ' ③ 優先 → 納期 → 行番号 で並べる（SortRows / RowLess）
 For 各行 i（並べた順）
-    If CanTry(i) Then              '    炉・処理時間・着手可能日がそろい、炉が使用可、個数 ≦ 保有数
-        For s = max(着手可能日, 今) To 最後
+    If CanTry(i) Then              '    炉・処理時間がそろい、炉が使用可、個数 ≦ 保有数
+        For s = 今 To 最後
             If CanPlace(i, s, rel) Then Mark i, s, rel : Exit For   ' ④ 一番早く置ける時間
         Next
     End If
@@ -159,13 +161,12 @@ CanPlace = True
 
 | 判定 | コードの条件 | チェック列の表示 |
 |---|---|---|
-| 入力不足 | 炉・処理時間・着手可能日のどれかが空 | 入力不足 |
+| 入力不足 | 炉・処理時間のどちらかが空 | 入力不足 |
 | 未登録 | `gF(i) = -1` / `gJ(i) = -1` | 炉が未登録 / 治具が未登録 |
 | 使用不可 | `gFOK(炉) = False` | 炉が使用不可 |
 | 個数オーバー | `gQ(i) > gJStock(治具)` | 個数が保有数より多い |
 | 未割付 | 開始が空 | 未割付 |
 | 時間外 | `Not IsWorkTime(gS(i))` | 時間外 |
-| 着手前 | `gS(i) < gReady(i)` | 着手可能日より前 |
 | 炉の重なり | 同じ炉の別の行 k と `gS(k) < gRel(i) And gS(i) < gRel(k)` | 炉重複(No.k) |
 | 治具不足 | s〜rel のどこかで `gJUse > 保有数` | 治具不足(治具名) |
 | 納期遅れ | `gRel(i) > DueSlot(i)`（納期日の翌日 0:00） | 納期遅れ |
@@ -227,6 +228,28 @@ gNCol     … 列の数
 
 B1 に日付があればそれを使います。空欄なら、ガントと品番ガントは前日、月間は今週の月曜から表示します。`PrevWeek`、`NextWeek`、`GoToday` は、今開いているガント系シートの B1 を書き換えてから `DrawGantt` を呼びます（`GanttSheetOrDefault`）。
 
+### 4-4. カレンダー入力 `OnDateDoubleClick` / `PickDate`
+
+```
+シートでダブルクリック
+  → Worksheet_BeforeDoubleClick（各シート。build.ps1 が入れる）
+  → OnDateDoubleClick(シート, セル)     ' 対象のセルでなければ False を返して普通の編集に任せる
+      → PickDate(今の値, 時刻も?, 結果)  ' 設定シートから始業・終業・休日を読み、frmCalendar を出す
+      → セルに書く（クリアなら消す）
+      → 開始なら CheckAll + DrawGantt、ガントの B1 なら DrawGantt True
+```
+
+| 対象のセル | 時刻 | 書いたあと |
+|---|---|---|
+| 予約の納期（`C_DUE`） | なし | なにもしない |
+| 予約の開始（`C_START`） | 始業〜終業の1時間刻み | `CheckAll` → `DrawGantt` |
+| 設定の休日一覧（K4:K203） | なし | なにもしない |
+| ガント・品番ガント・月間の B1 | なし | `DrawGantt True` |
+
+frmCalendar は .frx（バイナリ）を持たないように、`Setup` の中でボタン・ラベル・コンボボックスを `Me.Controls.Add` で並べます。
+日付ボタン42個のクリックは `clsCalDay`（`WithEvents`）が受けて、フォームの `DayClicked` を呼びます。
+結果は `GetState()`（0＝キャンセル、1＝日付、2＝クリア）と `GetResult()` で取り、最後に `Cleanup`（フォームとボタンの相互参照を切る）→ `Unload` します。
+
 ---
 
 ## 5. 関数一覧（modMain）
@@ -237,6 +260,7 @@ B1 に日付があればそれを使います。空欄なら、ガントと品�
 |---|---|
 | `AutoScheduleButton` / `CheckButton` / `DrawGanttButton` | ボタン用の入口。`gSpeed` を0に戻してから本体を呼ぶ |
 | `PrevWeek` / `NextWeek` / `GoToday` | 表示期間を動かす |
+| `OnDateDoubleClick` / `PickDate` | 日付のセルのダブルクリック → カレンダー（4-4） |
 | `SetQuiet(True)` / `LastMessage()` | テストやビルドのとき、メッセージボックスを出さずに結果の文だけ取る |
 
 ### 割付・チェック
@@ -315,6 +339,7 @@ powershell -ExecutionPolicy Bypass -File build.ps1 -Force
 2. VBA エディタ（Alt+F11）で modMain を右クリック →［解放］（エクスポートはしない）
 3. ［ファイル］→［ファイルのインポート］で、保存し直した modMain.bas を読み込む
 4. シートやボタンを足した変更（例：月間シート）のときは、modSetup の該当部分を手で行うか、作り直したブックに予約・設定の行をコピーする
+5. 列の位置が変わった変更（例：着手可能日の列の削除）のときは、予約シートの列も同じように削除する。カレンダーを足すときは frmCalendar・clsCalDay・シートのイベントも要るので、作り直したブックにデータをコピーするほうが簡単
 
 ---
 
@@ -325,4 +350,6 @@ powershell -ExecutionPolicy Bypass -File build.ps1 -Force
 - **配列のインデックスを連ねない。** `a(i)(j)` の形は避け、一度変数に入れてから使います。
 - **`And` は両辺を必ず評価する。** `If gF(i) > 0 And gFOK(gF(i))` は、gF(i)=0 のとき配列の範囲外でエラーになるので、If を2段に分けます。
 - **画面更新は `SpeedOn` / `SpeedOff` で囲む。** エラー処理（`EH:`）では `gSpeed = 1 : SpeedOff` で必ず戻します。
+- **UserForm の Public 変数を Object 経由で触らない。** `Dim f As Object` から `f.変数 = 値` とするとエラー 40036 になる。受け渡しは Sub / Function で行う（frmCalendar の `Setup` / `GetState`）。
+- **フォームに `Release` などの名前を付けない。** フォームが元から持っているメンバー名と重なり「このメンバー識別子は既に…」のコンパイルエラーになる。
 - **メッセージは `Notify` で出す。** 自動テストでは `SetQuiet True` にすると止まらずに流せます。

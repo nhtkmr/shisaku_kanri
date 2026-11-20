@@ -137,7 +137,7 @@ ol.build span{color:var(--muted);font-size:13px}
 <section>
   <h2><span class="no">01</span>方針</h2>
   <div class="policy">
-    <div><b>テンプレートなし</b><span>工程の流れは登録しない。1行＝熱処理1回。前後の作業は着手可能日で調整する。</span></div>
+    <div><b>テンプレートなし</b><span>工程の流れは登録しない。1行＝熱処理1回。行どうしの順番は見ない（決めたいときは開始を手で入れてロック）。</span></div>
     <div><b>炉・治具はプルダウン</b><span>設定シートに登録したものだけ選べる。炉の自動選択はしない。</span></div>
     <div><b>処理時間は手入力</b><span>段取りや昇温を含めた炉の占有時間（h）をそのまま入れる。</span></div>
     <div><b>シート5枚・VBAは1モジュール</b><span>設定／予約／ガント／品番ガント／月間。主なボタンは「自動割付」「チェック」「ガント更新」と、ガントの表示を動かす「← 前週」「今日」「次週 →」。</span></div>
@@ -175,14 +175,14 @@ ol.build span{color:var(--muted);font-size:13px}
     </div>
 
     <div class="sheet">
-      <div class="sheet-head"><span class="tab">予約</span><b>1行＝熱処理1回</b><span>黄色を入力。開始・終了・取出しはマクロが入れる（開始は手で直してもよい）</span></div>
+      <div class="sheet-head"><span class="tab">予約</span><b>1行＝熱処理1回</b><span>黄色を入力。開始・終了・取出しはマクロが入れる（開始は手で直してもよい）。納期・開始はダブルクリックでカレンダー</span></div>
       <div class="scroll"><table>
-        <tr><th>No</th><th>品番</th><th>処理</th><th>炉 ▼</th><th>治具 ▼</th><th>個数</th><th>処理時間(h)</th><th>着手可能日</th><th>納期</th><th>優先</th><th>開始</th><th>終了</th><th>取出し</th><th>ロック</th><th>チェック</th></tr>
-        <tr><td class="mono">1</td><td class="in">A-1001</td><td class="in">焼入れ</td><td class="in">雰囲気炉(N2)</td><td class="in">焼入れラック</td><td class="in c mono">1</td><td class="in c mono">7</td><td class="in mono">11/20</td><td class="in mono">11/26</td><td class="in c mono">2</td><td class="auto mono">11/20 08:00</td><td class="auto mono">11/20 15:00</td><td class="auto mono">11/20 15:00</td><td class="c"></td><td></td></tr>
-        <tr><td class="mono">2</td><td class="in">B-2001</td><td class="in">真空焼入れ</td><td class="in">真空炉1号</td><td class="in">真空トレイ</td><td class="in c mono">1</td><td class="in c mono">12</td><td class="in mono">11/20</td><td class="in mono">11/25</td><td class="in c mono">1</td><td class="auto mono">11/20 08:00</td><td class="auto mono">11/20 20:00</td><td class="auto mono">11/23 08:00</td><td class="c">○</td><td></td></tr>
-        <tr><td class="mono">3</td><td class="in">A-1002</td><td class="in">焼入れ</td><td class="in">雰囲気炉(N2)</td><td class="in">焼入れラック</td><td class="in c mono">2</td><td class="in c mono">7</td><td class="in mono">11/20</td><td class="in mono">11/27</td><td class="in c mono">3</td><td class="auto mono">11/20 15:00</td><td class="auto mono">11/20 22:00</td><td class="auto mono">11/23 08:00</td><td class="c"></td><td></td></tr>
-        <tr><td class="mono">4</td><td class="in">A-1001</td><td class="in">焼戻し</td><td class="in">焼戻し炉</td><td class="in">焼戻しカゴ</td><td class="in c mono">1</td><td class="in c mono">5</td><td class="in mono">11/21</td><td class="in mono">11/26</td><td class="in c mono">2</td><td class="auto mono">11/23 12:00</td><td class="auto mono">11/23 17:00</td><td class="auto mono">11/23 17:00</td><td class="c"></td><td></td></tr>
-        <tr><td class="mono">5</td><td class="in">C-3001</td><td class="in">焼鈍</td><td class="in">真空炉1号</td><td class="in">真空トレイ</td><td class="in c mono">1</td><td class="in c mono">10</td><td class="in mono">11/20</td><td class="in mono">11/21</td><td class="in c mono">3</td><td class="auto mono">11/23 08:00</td><td class="auto mono">11/23 18:00</td><td class="auto mono">11/24 08:00</td><td class="c"></td><td class="ng">納期遅れ</td></tr>
+        <tr><th>No</th><th>品番</th><th>処理</th><th>炉 ▼</th><th>治具 ▼</th><th>個数</th><th>処理時間(h)</th><th>納期</th><th>優先</th><th>開始</th><th>終了</th><th>取出し</th><th>ロック</th><th>チェック</th></tr>
+        <tr><td class="mono">1</td><td class="in">A-1001</td><td class="in">焼入れ</td><td class="in">雰囲気炉(N2)</td><td class="in">焼入れラック</td><td class="in c mono">1</td><td class="in c mono">7</td><td class="in mono">11/26</td><td class="in c mono">2</td><td class="auto mono">11/20 08:00</td><td class="auto mono">11/20 15:00</td><td class="auto mono">11/20 15:00</td><td class="c"></td><td></td></tr>
+        <tr><td class="mono">2</td><td class="in">B-2001</td><td class="in">真空焼入れ</td><td class="in">真空炉1号</td><td class="in">真空トレイ</td><td class="in c mono">1</td><td class="in c mono">12</td><td class="in mono">11/25</td><td class="in c mono">1</td><td class="auto mono">11/20 08:00</td><td class="auto mono">11/20 20:00</td><td class="auto mono">11/23 08:00</td><td class="c">○</td><td></td></tr>
+        <tr><td class="mono">3</td><td class="in">A-1002</td><td class="in">焼入れ</td><td class="in">雰囲気炉(N2)</td><td class="in">焼入れラック</td><td class="in c mono">2</td><td class="in c mono">7</td><td class="in mono">11/27</td><td class="in c mono">3</td><td class="auto mono">11/20 15:00</td><td class="auto mono">11/20 22:00</td><td class="auto mono">11/23 08:00</td><td class="c"></td><td></td></tr>
+        <tr><td class="mono">4</td><td class="in">A-1001</td><td class="in">焼戻し</td><td class="in">焼戻し炉</td><td class="in">焼戻しカゴ</td><td class="in c mono">1</td><td class="in c mono">5</td><td class="in mono">11/26</td><td class="in c mono">2</td><td class="auto mono">11/23 12:00</td><td class="auto mono">11/23 17:00</td><td class="auto mono">11/23 17:00</td><td class="c"></td><td></td></tr>
+        <tr><td class="mono">5</td><td class="in">C-3001</td><td class="in">焼鈍</td><td class="in">真空炉1号</td><td class="in">真空トレイ</td><td class="in c mono">1</td><td class="in c mono">10</td><td class="in mono">11/21</td><td class="in c mono">3</td><td class="auto mono">11/23 08:00</td><td class="auto mono">11/23 18:00</td><td class="auto mono">11/24 08:00</td><td class="c"></td><td class="ng">納期遅れ</td></tr>
       </table></div>
       <div class="legend"><span><i style="background:var(--input)"></i>手入力</span><span><i style="background:var(--surface);border-color:var(--steel)"></i>マクロが計算（青字）</span><span><i style="background:var(--ng-soft)"></i>問題あり</span><span>ロック＝○の行は自動割付で動かない</span></div>
     </div>
@@ -219,7 +219,7 @@ ol.build span{color:var(--muted);font-size:13px}
   <h2><span class="no">03</span>使い方の流れ</h2>
   <div class="steps">
     <div><b>登録</b><span>設定シートに炉・治具・保有数・稼働時間・休日を書く（最初だけ）</span></div>
-    <div><b>入力</b><span>予約シートに品番・炉・治具・処理時間・着手可能日・納期・優先度を書く</span></div>
+    <div><b>入力</b><span>予約シートに品番・炉・治具・処理時間・納期・優先度を書く（日付はダブルクリックでカレンダーから選べる）</span></div>
     <div><b>自動割付</b><span>ロックしていない行の開始・終了が埋まる</span></div>
     <div><b>確認・手直し</b><span>月間で先の見通し、ガントで炉の混み具合、品番ガントで工程の順番と納期を見る。直したい行は開始を書き換えてロックに○</span></div>
     <div><b>チェック</b><span>重なり・治具不足・時間外・納期遅れがチェック列に出る</span></div>
@@ -262,7 +262,7 @@ ol.build span{color:var(--muted);font-size:13px}
       <path class="ln" d="M798 90 V 130 H 120 V 150" marker-end="url(#ar)"/>
       <rect class="bxs" x="20" y="152" width="200" height="64" rx="8"/>
       <text class="t" x="34" y="178">開始候補 s</text>
-      <text class="s" x="34" y="199">着手可能日の始業から</text>
+      <text class="s" x="34" y="199">今以降の始業時刻から</text>
       <path class="ln" d="M220 184 H 250" marker-end="url(#ar)"/>
       <rect class="bx" x="252" y="152" width="190" height="64" rx="8"/>
       <text class="t" x="266" y="178">稼働時間内？</text>
@@ -291,7 +291,7 @@ ol.build span{color:var(--muted);font-size:13px}
     <div class="rule"><b>終了 ＝ 開始 ＋ 処理時間</b><span>炉は投入したら時間外も連続で動く前提。処理時間は手入力の値をそのまま使う。</span></div>
     <div class="rule"><b>夜に終わったら翌朝まで使用中</b><span>取り出せるのは稼働時間内（終業時刻ちょうども可）。それまで炉と治具は空かない。</span></div>
     <div class="rule"><b>炉は選んだものだけ</b><span>別の炉が空いていても移さない。空かないときは人が炉を選び直す。</span></div>
-    <div class="rule"><b>前後の工程は着手可能日で</b><span>同じ品番の焼入れ→焼戻しなどは、2行目の着手可能日を1行目より後にして順番を守る。</span></div>
+    <div class="rule"><b>行どうしの順番は見ない</b><span>同じ品番の処理も別々に置く。順番を決めたいときは開始を手で入れてロックに○。</span></div>
   </div>
 </section>
 
@@ -303,7 +303,7 @@ ol.build span{color:var(--muted);font-size:13px}
     <tr><td>治具不足</td><td>同じ時間の使用数の合計が保有数を超える</td><td class="ng">治具不足(焼入れラック)</td></tr>
     <tr><td>時間外の投入</td><td>開始が休日・稼働時間外</td><td class="ng">時間外</td></tr>
     <tr><td>納期遅れ</td><td>取出しが納期日の終わりより後</td><td class="ng">納期遅れ</td></tr>
-    <tr><td>入力不足</td><td>炉・処理時間・着手可能日が空</td><td class="ng">入力不足</td></tr>
+    <tr><td>入力不足</td><td>炉・処理時間が空</td><td class="ng">入力不足</td></tr>
   </table></div>
 </section>
 

@@ -103,10 +103,10 @@ Private Sub SetupReserve(ByVal ws As Worksheet)
     Dim hdr As Variant, w As Variant, i As Long, d0 As Date, r As Long, last As Long, b As Object
 
     Title ws, "予約（1行＝熱処理1回）", _
-        "黄色を入力 →［自動割付］。開始・終了・取出しはマクロが入れます。開始は手で直してもよく、直したら［チェック］。ロックに○の行は自動割付で動きません。"
-    hdr = Array("No", "品番", "処理", "炉", "治具", "個数", "処理時間(h)", "着手可能日", "納期", "優先", _
+        "黄色を入力 →［自動割付］。開始・終了・取出しはマクロが入れます。開始は手で直してもよく、直したら［チェック］。ロックに○の行は自動割付で動きません。納期・開始はダブルクリックでカレンダー。"
+    hdr = Array("No", "品番", "処理", "炉", "治具", "個数", "処理時間(h)", "納期", "優先", _
                 "開始", "終了", "取出し", "ロック", "チェック")
-    w = Array(5, 10, 11, 14, 13, 5, 8, 11, 11, 5, 14, 14, 14, 6, 34)
+    w = Array(5, 10, 11, 14, 13, 5, 8, 11, 5, 14, 14, 14, 6, 34)
     For i = 0 To UBound(hdr)
         ws.Cells(R_HDR, i + 1).Value = hdr(i)
         ws.Columns(i + 1).ColumnWidth = w(i)
@@ -128,7 +128,7 @@ Private Sub SetupReserve(ByVal ws As Worksheet)
     InputFill ws.Range(ws.Cells(R_ROW0, C_PART), ws.Cells(last, C_PRI))
     InputFill ws.Range(ws.Cells(R_ROW0, C_LOCK), ws.Cells(last, C_LOCK))
     ws.Range(ws.Cells(R_ROW0, C_START), ws.Cells(last, C_REL)).Font.Color = RGB(0, 70, 170)
-    ws.Range(ws.Cells(R_ROW0, C_READY), ws.Cells(last, C_DUE)).NumberFormatLocal = "m/d(aaa)"
+    ws.Range(ws.Cells(R_ROW0, C_DUE), ws.Cells(last, C_DUE)).NumberFormatLocal = "m/d(aaa)"
     ws.Range(ws.Cells(R_ROW0, C_START), ws.Cells(last, C_REL)).NumberFormatLocal = "m/d(aaa) h:mm"
     ws.Range(ws.Cells(R_ROW0, C_QTY), ws.Cells(last, C_PRI)).HorizontalAlignment = xlCenter
     ws.Range(ws.Cells(R_ROW0, C_LOCK), ws.Cells(last, C_LOCK)).HorizontalAlignment = xlCenter
@@ -152,14 +152,14 @@ Private Sub SetupReserve(ByVal ws As Worksheet)
         d0 = d0 + 1
     Loop
     r = R_ROW0
-    SampleRow ws, r + 0, "A-1001", "焼入れ", "雰囲気炉(N2)", "焼入れラック", 1, 7, d0, d0 + 6, 2
-    SampleRow ws, r + 1, "B-2001", "真空焼入れ", "真空炉1号", "真空トレイ", 1, 12, d0, d0 + 5, 1
-    SampleRow ws, r + 2, "A-1002", "焼入れ", "雰囲気炉(N2)", "焼入れラック", 2, 7, d0, d0 + 7, 3
-    SampleRow ws, r + 3, "A-1001", "焼戻し", "焼戻し炉", "焼戻しカゴ", 1, 5, d0 + 1, d0 + 6, 2
-    SampleRow ws, r + 4, "C-3001", "焼鈍", "真空炉1号", "真空トレイ", 1, 10, d0, d0 + 1, 3
-    SampleRow ws, r + 5, "B-2001", "焼戻し", "焼戻し炉", "焼戻しカゴ", 1, 4, d0 + 1, d0 + 6, 1
-    SampleRow ws, r + 6, "D-4001", "浸炭", "雰囲気炉(N2)", "焼入れラック", 1, 16, d0 + 1, d0 + 8, 2
-    SampleRow ws, r + 7, "A-1002", "焼戻し", "焼戻し炉", "焼戻しカゴ", 2, 5, d0 + 2, d0 + 7, 3
+    SampleRow ws, r + 0, "A-1001", "焼入れ", "雰囲気炉(N2)", "焼入れラック", 1, 7, d0 + 6, 2
+    SampleRow ws, r + 1, "B-2001", "真空焼入れ", "真空炉1号", "真空トレイ", 1, 12, d0 + 5, 1
+    SampleRow ws, r + 2, "A-1002", "焼入れ", "雰囲気炉(N2)", "焼入れラック", 2, 7, d0 + 7, 3
+    SampleRow ws, r + 3, "A-1001", "焼戻し", "焼戻し炉", "焼戻しカゴ", 1, 5, d0 + 6, 2
+    SampleRow ws, r + 4, "C-3001", "焼鈍", "真空炉1号", "真空トレイ", 1, 10, d0 + 2, 3
+    SampleRow ws, r + 5, "B-2001", "焼戻し", "焼戻し炉", "焼戻しカゴ", 1, 4, d0 + 6, 1
+    SampleRow ws, r + 6, "D-4001", "浸炭", "雰囲気炉(N2)", "焼入れラック", 1, 16, d0 + 8, 2
+    SampleRow ws, r + 7, "A-1002", "焼戻し", "焼戻し炉", "焼戻しカゴ", 2, 5, d0 + 7, 3
     ' 2行目はロック（d0 の 8:00 開始）
     ws.Cells(r + 1, C_START).Value = d0 + TimeSerial(8, 0, 0)
     ws.Cells(r + 1, C_LOCK).Value = LOCK_MARK
@@ -181,14 +181,13 @@ End Sub
 
 Private Sub SampleRow(ByVal ws As Worksheet, ByVal r As Long, ByVal part As String, ByVal proc As String, _
                       ByVal furn As String, ByVal jig As String, ByVal qty As Long, ByVal hrs As Double, _
-                      ByVal ready As Date, ByVal due As Date, ByVal pri As Long)
+                      ByVal due As Date, ByVal pri As Long)
     ws.Cells(r, C_PART).Value = part
     ws.Cells(r, C_PROC).Value = proc
     ws.Cells(r, C_FURN).Value = furn
     ws.Cells(r, C_JIG).Value = jig
     ws.Cells(r, C_QTY).Value = qty
     ws.Cells(r, C_HOURS).Value = hrs
-    ws.Cells(r, C_READY).Value = ready
     ws.Cells(r, C_DUE).Value = due
     ws.Cells(r, C_PRI).Value = pri
 End Sub

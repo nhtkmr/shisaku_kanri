@@ -19,11 +19,18 @@ if (Test-Path $out) { Remove-Item $out -Force }
 $tmp = Join-Path $env:TEMP ('shisaku_simple_' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $tmp | Out-Null
 $sjis = [Text.Encoding]::GetEncoding(932)
-$files = Get-ChildItem -Path $src -Filter '*.bas'
+$files = @(Get-ChildItem -Path $src -Filter '*.cls') + @(Get-ChildItem -Path $src -Filter '*.bas')
 foreach ($f in $files) {
     $text = [IO.File]::ReadAllText($f.FullName, [Text.Encoding]::UTF8)
     $text = $text -replace "`r?`n", "`r`n"
     [IO.File]::WriteAllText((Join-Path $tmp $f.Name), $text, $sjis)
+}
+
+# replace the whole code of a VBA component
+function Set-ModuleCode($comp, [string]$code) {
+    $cm = $comp.CodeModule
+    if ($cm.CountOfLines -gt 0) { $cm.DeleteLines(1, $cm.CountOfLines) }
+    $cm.AddFromString(($code -replace "`r?`n", "`r`n"))
 }
 
 $xl = New-Object -ComObject Excel.Application
@@ -31,6 +38,11 @@ $xl.Visible = $false
 $xl.DisplayAlerts = $false
 try {
     $wb = $xl.Workbooks.Add()
+    $vbp = $wb.VBProject
+    # calendar UserForm: controls are created in code, so only the code is needed (no .frx)
+    $form = $vbp.VBComponents.Add(3)
+    $form.Name = 'frmCalendar'
+    Set-ModuleCode $form (Get-Content -Raw -Encoding UTF8 (Join-Path $src 'frmCalendar.txt'))
     foreach ($f in $files) {
         [void]$wb.VBProject.VBComponents.Import((Join-Path $tmp $f.Name))
     }
@@ -41,6 +53,13 @@ try {
     $xl.Run('SetQuiet', $false)
     # the setup module is only needed once
     $wb.VBProject.VBComponents.Remove($wb.VBProject.VBComponents.Item('modSetup'))
+    # double-click on a date cell opens the calendar (all 5 sheets)
+    $ev = "Private Sub Worksheet_BeforeDoubleClick(ByVal Target As Range, Cancel As Boolean)`r`n" +
+          "    If OnDateDoubleClick(Me, Target) Then Cancel = True`r`n" +
+          "End Sub`r`n"
+    foreach ($ws in $wb.Worksheets) {
+        Set-ModuleCode $vbp.VBComponents.Item($ws.CodeName) $ev
+    }
     $wb.Worksheets.Item(1).Activate()
     $wb.Save()
     Write-Host "Built: $($wb.FullName)"

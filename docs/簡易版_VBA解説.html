@@ -117,7 +117,7 @@ html{scroll-behavior:smooth}
 <div class="wrap">
 
 <header>
-  <div class="kicker">simple/src/modMain.bas ・ 約1400行 ・ 1モジュール</div>
+  <div class="kicker">simple/src/modMain.bas ・ 約1500行 ・ ＋カレンダー（frmCalendar / clsCalDay）</div>
   <h1>試作日程 簡易版 VBA解説</h1>
   <p class="lead">VBA を読んで直したい人向けの解説です。画面の使い方は <code>simple/README.md</code>、考え方の全体像は「試作日程 簡易版」の概要資料にあります。</p>
   <ul class="toc">
@@ -138,10 +138,12 @@ html{scroll-behavior:smooth}
   <div class="scroll"><table>
     <tr><th>ファイル</th><th>役割</th><th>ブックに残るか</th></tr>
     <tr><td><code>simple/src/modMain.bas</code></td><td>本体。ボタンから呼ばれる処理と、割付・チェック・ガント描画のすべて</td><td>残る</td></tr>
+    <tr><td><code>simple/src/frmCalendar.txt</code></td><td>カレンダーの UserForm <code>frmCalendar</code> のコード（ボタンはコードで並べる）</td><td>残る</td></tr>
+    <tr><td><code>simple/src/clsCalDay.cls</code></td><td>カレンダーの日付ボタン1個のクリックを受けるクラス</td><td>残る</td></tr>
     <tr><td><code>simple/src/modSetup.bas</code></td><td>新しいブックを作るときだけ使う（シート・見出し・入力規則・ボタン・サンプルデータ）</td><td>作成後に削除</td></tr>
-    <tr><td><code>simple/build.ps1</code></td><td>上の2つを Excel に読み込ませてブックを作る PowerShell</td><td>―</td></tr>
+    <tr><td><code>simple/build.ps1</code></td><td>上のものを Excel に読み込ませてブックを作る PowerShell。各シートにダブルクリックのイベントも入れる</td><td>―</td></tr>
   </table></div>
-  <p>ブックの中の VBA は <b>modMain の1モジュールだけ</b>です。</p>
+  <p>ブックの中の VBA は <b>modMain（本体）、frmCalendar と clsCalDay（カレンダー）、各シートの3行のイベント</b>です。</p>
 
   <div class="two">
     <div class="sub">
@@ -164,6 +166,7 @@ html{scroll-behavior:smooth}
         <tr><td>ガント更新</td><td><code>DrawGantt</code>：ガント3枚を描き直す</td></tr>
         <tr><td>← 前週 / 次週 →</td><td><code>PrevWeek</code> / <code>NextWeek</code>：B1 を ±7日</td></tr>
         <tr><td>今日</td><td><code>GoToday</code>：B1 を空欄に戻す</td></tr>
+        <tr><td>（日付のセルをダブルクリック）</td><td><code>OnDateDoubleClick</code>：カレンダーを出して値を書く（4-4）</td></tr>
       </table></div>
     </div>
   </div>
@@ -215,11 +218,11 @@ html{scroll-behavior:smooth}
   <div class="scroll"><table>
     <tr><th>関数</th><th>役割</th></tr>
     <tr><td><code>SlotFloor(日時)</code></td><td>日時 → スロット（切り捨て）。開始や納期の変換に使う</td></tr>
-    <tr><td><code>SlotCeil(日時)</code></td><td>日時 → スロット（切り上げ）。「今」や着手可能日の変換に使う</td></tr>
+    <tr><td><code>SlotCeil(日時)</code></td><td>日時 → スロット（切り上げ）。「今」の変換に使う</td></tr>
     <tr><td><code>SlotDate(t)</code></td><td>スロット → 日時。シートに書き戻すときに使う</td></tr>
     <tr><td><code>IsWorkTime(t)</code></td><td>その1時間が稼働時間か（<code>gWork(t)</code> を見るだけ）</td></tr>
   </table></div>
-  <p class="cap">基準日 <code>gBase</code> は、予約シートに出てくる一番早い日付（着手可能日・開始・納期）と今日のうち早いほう。期間 <code>gSlots</code> は一番遅い日付の180日先まで（<code>LoadSettings</code> の中）。</p>
+  <p class="cap">基準日 <code>gBase</code> は、予約シートに出てくる一番早い日付（開始・納期）と今日のうち早いほう。期間 <code>gSlots</code> は一番遅い日付の180日先まで（<code>LoadSettings</code> の中）。</p>
 
   <div class="sub">
     <h3>取出し時刻 <code>CalcRel</code></h3>
@@ -265,7 +268,6 @@ html{scroll-behavior:smooth}
         <tr><td><code>gF(i)</code> / <code>gJ(i)</code></td><td>炉・治具の番号。0＝空欄、-1＝設定に無い名前</td></tr>
         <tr><td><code>gQ(i)</code></td><td>治具の個数（空欄は1）</td></tr>
         <tr><td><code>gH(i)</code></td><td>処理時間（1時間単位に切り上げ）</td></tr>
-        <tr><td><code>gReady(i)</code></td><td>着手可能日のスロット（空欄は -1）</td></tr>
         <tr><td><code>gS(i)</code> / <code>gRel(i)</code></td><td>開始と取出しのスロット（未定は -1）</td></tr>
       </table></div>
     </div>
@@ -283,7 +285,7 @@ html{scroll-behavior:smooth}
       <li><div><b>設定と予約を読む</b><br><span><code>LoadSettings</code></span></div></li>
       <li><div><b>ロック○の行を先に「使用中」にする</b><br><span><code>RegisterStarts True</code></span></div></li>
       <li><div><b>残りを並べる</b><br><span>優先 → 納期 → 行番号（<code>SortRows</code> / <code>RowLess</code>）</span></div></li>
-      <li><div><b>1行ずつ、一番早く置ける時間を探す</b><br><span><code>CanTry</code> で条件を確かめ、着手可能日と「今」の遅いほうから1時間ずつ <code>CanPlace</code> → 置けたら <code>Mark</code></span></div></li>
+      <li><div><b>1行ずつ、一番早く置ける時間を探す</b><br><span><code>CanTry</code> で条件を確かめ、「今」から1時間ずつ <code>CanPlace</code> → 置けたら <code>Mark</code></span></div></li>
       <li><div><b>開始を書き戻し、チェックとガント</b><br><span>置けなかった行は 開始・終了・取出し を消す → <code>CheckAll True</code> → <code>DrawGantt False</code></span></div></li>
     </ol>
 <pre><span class="c">' CanPlace の中身</span>
@@ -309,13 +311,12 @@ CanPlace = <span class="k">True</span></pre>
     <p><code>RegisterStarts False</code> で、開始が入っている行を<b>全部</b>登録してから1行ずつ判定します。手で開始を書き換えた行もここで反映されます。複数あるときは「・」でつなぎます（<code>AddMsg</code>）。終了・取出しもここで計算して書きます。</p>
     <div class="scroll"><table>
       <tr><th>判定</th><th>コードの条件</th><th>チェック列の表示</th></tr>
-      <tr><td>入力不足</td><td>炉・処理時間・着手可能日のどれかが空</td><td class="ng">入力不足</td></tr>
+      <tr><td>入力不足</td><td>炉・処理時間のどちらかが空</td><td class="ng">入力不足</td></tr>
       <tr><td>未登録</td><td><code>gF(i) = -1</code> / <code>gJ(i) = -1</code></td><td class="ng">炉が未登録 / 治具が未登録</td></tr>
       <tr><td>使用不可</td><td><code>gFOK(炉) = False</code></td><td class="ng">炉が使用不可</td></tr>
       <tr><td>個数オーバー</td><td><code>gQ(i) &gt; gJStock(治具)</code></td><td class="ng">個数が保有数より多い</td></tr>
       <tr><td>未割付</td><td>開始が空</td><td class="ng">未割付</td></tr>
       <tr><td>時間外</td><td><code>Not IsWorkTime(gS(i))</code></td><td class="ng">時間外</td></tr>
-      <tr><td>着手前</td><td><code>gS(i) &lt; gReady(i)</code></td><td class="ng">着手可能日より前</td></tr>
       <tr><td>炉の重なり</td><td>同じ炉の別の行 k と <code>gS(k) &lt; gRel(i) And gS(i) &lt; gRel(k)</code></td><td class="ng">炉重複(No.k)</td></tr>
       <tr><td>治具不足</td><td>s〜rel のどこかで <code>gJUse &gt; 保有数</code></td><td class="ng">治具不足(治具名)</td></tr>
       <tr><td>納期遅れ</td><td><code>gRel(i) &gt; DueSlot(i)</code>（納期日の翌日 0:00）</td><td class="ng">納期遅れ</td></tr>
@@ -387,6 +388,23 @@ gSCol(x) = col</pre>
       </div>
     </div>
   </div>
+
+  <div class="sub">
+    <h3>4-4. カレンダー入力 <code>OnDateDoubleClick</code> / <code>PickDate</code></h3>
+    <ol class="flow">
+      <li><div><b>シートでダブルクリック</b><br><span>各シートの <code>Worksheet_BeforeDoubleClick</code>（build.ps1 が入れる）→ <code>OnDateDoubleClick</code>。対象のセルでなければ普通の編集に任せる</span></div></li>
+      <li><div><b>カレンダーを出す</b><br><span><code>PickDate</code>：設定シートから始業・終業・休日を読み、<code>frmCalendar</code> を表示</span></div></li>
+      <li><div><b>セルに書く</b><br><span>クリアなら消す。開始なら <code>CheckAll</code> → <code>DrawGantt</code>、ガントの B1 なら <code>DrawGantt True</code></span></div></li>
+    </ol>
+    <div class="scroll"><table>
+      <tr><th>対象のセル</th><th>時刻</th><th>書いたあと</th></tr>
+      <tr><td>予約の納期（<code>C_DUE</code>）</td><td>なし</td><td>なにもしない</td></tr>
+      <tr><td>予約の開始（<code>C_START</code>）</td><td>始業〜終業の1時間刻み</td><td><code>CheckAll</code> → <code>DrawGantt</code></td></tr>
+      <tr><td>設定の休日一覧（K4:K203）</td><td>なし</td><td>なにもしない</td></tr>
+      <tr><td>ガント・品番ガント・月間の B1</td><td>なし</td><td><code>DrawGantt True</code></td></tr>
+    </table></div>
+    <p>frmCalendar は .frx（バイナリ）を持たないように、<code>Setup</code> の中でボタン・ラベル・コンボボックスを <code>Me.Controls.Add</code> で並べます。日付ボタン42個のクリックは <code>clsCalDay</code>（<code>WithEvents</code>）が受けて、フォームの <code>DayClicked</code> を呼びます。結果は <code>GetState()</code>（0＝キャンセル、1＝日付、2＝クリア）と <code>GetResult()</code> で取り、最後に <code>Cleanup</code> → <code>Unload</code> します。</p>
+  </div>
 </section>
 
 <!-- 05 -->
@@ -394,8 +412,9 @@ gSCol(x) = col</pre>
   <h2><span class="no">05</span>関数一覧（modMain）</h2>
   <div class="scroll"><table>
     <tr><th>分類</th><th>関数</th><th>説明</th></tr>
-    <tr><td rowspan="3">入口</td><td><code>AutoScheduleButton</code> <code>CheckButton</code> <code>DrawGanttButton</code></td><td>ボタン用。<code>gSpeed</code> を0に戻してから本体を呼ぶ</td></tr>
+    <tr><td rowspan="4">入口</td><td><code>AutoScheduleButton</code> <code>CheckButton</code> <code>DrawGanttButton</code></td><td>ボタン用。<code>gSpeed</code> を0に戻してから本体を呼ぶ</td></tr>
     <tr><td><code>PrevWeek</code> <code>NextWeek</code> <code>GoToday</code></td><td>表示期間を動かす</td></tr>
+    <tr><td><code>OnDateDoubleClick</code> <code>PickDate</code></td><td>日付のセルのダブルクリック → カレンダー（4-4）</td></tr>
     <tr><td><code>SetQuiet</code> <code>LastMessage</code></td><td>テストやビルドで、メッセージボックスを出さずに結果の文だけ取る</td></tr>
     <tr><td rowspan="8">割付・チェック</td><td><code>AutoSchedule</code></td><td>自動割付の本体</td></tr>
     <tr><td><code>CanTry(i)</code></td><td>自動で置く条件がそろっているか</td></tr>
@@ -459,6 +478,7 @@ powershell -ExecutionPolicy Bypass -File build.ps1 -Force</pre>
         <li>VBA エディタ（Alt+F11）で modMain を右クリック →［解放］（エクスポートはしない）</li>
         <li>［ファイル］→［ファイルのインポート］で、保存し直した modMain.bas を読み込む</li>
         <li>シートやボタンを足した変更（例：月間シート）のときは、modSetup の該当部分を手で行うか、作り直したブックに予約・設定の行をコピーする</li>
+        <li>列の位置が変わった変更（例：着手可能日の列の削除）のときは、予約シートの列も同じように削除する。カレンダーを足すときは frmCalendar・clsCalDay・シートのイベントも要るので、作り直したブックにデータをコピーするほうが簡単</li>
       </ol>
     </div>
   </div>
@@ -474,6 +494,8 @@ powershell -ExecutionPolicy Bypass -File build.ps1 -Force</pre>
     <tr><td>配列のインデックスを連ねない</td><td><code>a(i)(j)</code> の形は避け、一度変数に入れてから使う</td></tr>
     <tr><td><code>And</code> は両辺を必ず評価する</td><td><code>If gF(i) &gt; 0 And gFOK(gF(i))</code> は gF(i)=0 のとき範囲外エラーになる。If を2段に分ける</td></tr>
     <tr><td>画面更新は <code>SpeedOn</code> / <code>SpeedOff</code> で囲む</td><td>エラー処理（<code>EH:</code>）では <code>gSpeed = 1 : SpeedOff</code> で必ず戻す</td></tr>
+    <tr><td>UserForm の Public 変数を Object 経由で触らない</td><td><code>Dim f As Object</code> から <code>f.変数 = 値</code> とするとエラー 40036。受け渡しは Sub / Function で（frmCalendar の <code>Setup</code> / <code>GetState</code>）</td></tr>
+    <tr><td>フォームに <code>Release</code> などの名前を付けない</td><td>フォームが元から持っているメンバー名と重なり「このメンバー識別子は既に…」のコンパイルエラーになる</td></tr>
     <tr><td>メッセージは <code>Notify</code> で出す</td><td>自動テストでは <code>SetQuiet True</code> にすると止まらずに流せる</td></tr>
   </table></div>
 </section>
