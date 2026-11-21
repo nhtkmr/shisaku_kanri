@@ -154,7 +154,7 @@ html{scroll-behavior:smooth}
         <tr><td>ガント</td><td><code>SH_GANTT</code></td><td>行＝炉と治具。夜・休日は1列に詰める</td></tr>
         <tr><td>品番ガント</td><td><code>SH_PGANTT</code></td><td>行＝品番</td></tr>
         <tr><td>月間</td><td><code>SH_MONTH</code></td><td>1列＝1日</td></tr>
-        <tr><td>設定</td><td><code>SH_SET</code></td><td>炉 A:C、治具 E:F、稼働 H:I、休日 K</td></tr>
+        <tr><td>設定</td><td><code>SH_SET</code></td><td>炉 A:C（色 D）、治具 E:F（色 G）、稼働 H:I、休日 K</td></tr>
       </table></div>
     </div>
     <div class="sub">
@@ -360,7 +360,7 @@ gSCol(x) = col</pre>
         <h3>バー：<code>PaintBar</code></h3>
         <p>1件の予約を1行に描きます。炉・治具・品番のどの行もこの関数です。</p>
         <ul style="margin:0;padding-left:20px">
-          <li>s〜e：塗りつぶし（予約ごとの色 <code>RowColor(i)</code>）</li>
+          <li>s〜e：塗りつぶし（呼ぶ側が渡す色。炉の行・品番の行は <code>FurnColor(i)</code>、治具の行は <code>JigColor(i)</code>）</li>
           <li>e〜rel：同じ色を薄くした斜線（取出し待ち）</li>
           <li>先頭のセルにラベル（ロック行は太字、納期遅れは赤字）</li>
         </ul>
@@ -431,7 +431,9 @@ gSCol(x) = col</pre>
     <tr><td><code>AssignJigLanes</code></td><td>治具のレーン割り当て</td></tr>
     <tr><td><code>PaintBar</code></td><td>1件分のバーを描く</td></tr>
     <tr><td><code>PartNote</code> <code>DueSlot</code> <code>DayHasWork</code></td><td>品番の B 列の文／納期日の終わりのスロット／その日に稼働があるか</td></tr>
-    <tr><td><code>RowColor</code> <code>Lighten</code></td><td>予約ごとの色／薄い色</td></tr>
+    <tr><td><code>FurnColor</code> <code>JigColor</code></td><td>予約の色。設定シートで炉（治具）に塗った色、塗りなしなら <code>RowColor</code></td></tr>
+    <tr><td><code>CellFill</code></td><td>セルの塗りの色（塗りなし＝-1）</td></tr>
+    <tr><td><code>RowColor</code> <code>Lighten</code></td><td>予約ごとの自動の色／薄い色</td></tr>
     <tr><td><code>StartDate</code> <code>ShiftStart</code> <code>GanttSheetOrDefault</code></td><td>表示開始日と移動</td></tr>
     <tr><td rowspan="6">読み込み・時間・小物</td><td><code>LoadSettings(extra)</code></td><td>設定と予約を読んで配列を作る。extra は表示開始日（期間をそこまで広げる）</td></tr>
     <tr><td><code>LastDataRow</code> <code>RowBlank</code> <code>IsLocked</code></td><td>予約の最終行／空行か／ロックか</td></tr>
@@ -453,7 +455,7 @@ gSCol(x) = col</pre>
     <tr><td>炉が空いていれば別の炉に移したい</td><td><code>AutoSchedule</code> の枠探しで、<code>gF(i)</code> の代わりに候補の炉を順に試す（<code>CanPlace</code> に炉の番号を渡すように変える）</td></tr>
     <tr><td>治具の使用後に待ち時間を入れる</td><td><code>Mark</code> と <code>CanPlace</code> の治具の範囲を <code>rel + 待ち時間</code> まで延ばす</td></tr>
     <tr><td>チェックの項目を足す</td><td><code>CheckAll</code> の中で <code>AddMsg msg, "…"</code> を足す</td></tr>
-    <tr><td>ガントの色を変える</td><td><code>RowColor</code> のパレット、<code>PaintBar</code>。灰色は <code>RGB(230, 230, 230)</code></td></tr>
+    <tr><td>ガントの色を変える</td><td>炉・治具ごとなら設定シート D・G 列を塗る。自動の色は <code>RowColor</code> のパレット、<code>PaintBar</code>。灰色は <code>RGB(230, 230, 230)</code></td></tr>
     <tr><td>月間の最大日数を変える</td><td><code>M_MAXDAYS</code></td></tr>
   </table></div>
 </section>

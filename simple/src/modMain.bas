@@ -64,9 +64,11 @@ Private gNCol As Long
 Private gNF As Long
 Private gFName() As String
 Private gFOK() As Boolean
+Private gFColor() As Long     ' 炉の色（設定シート D 列の塗り。-1 = 未設定）
 Private gNJ As Long
 Private gJName() As String
 Private gJStock() As Long
+Private gJColor() As Long     ' 治具の色（設定シート G 列の塗り。-1 = 未設定）
 Private gFBusy() As Long      ' (炉, t)  0=空き / >0=使っている予約の番号
 Private gJUse() As Long       ' (治具, t) 使用数
 
@@ -639,7 +641,7 @@ Private Function DrawSheet(ByVal sheetName As String, ByVal parts As Boolean) As
                 If IsDateV(gV(i, C_DUE)) Then late = (gRel(i) > DueSlot(i))
                 lbl = RowLabel(i) & " " & NzStr(gV(i, C_PROC)) & "(" & NzStr(gV(i, C_FURN)) & ")"
                 If late Then lbl = lbl & " 納期遅れ"
-                PaintBar ws, pRow(nm), i, s0, nC, lbl, late
+                PaintBar ws, pRow(nm), i, s0, nC, lbl, late, FurnColor(i)
             End If
         Next i
     Else
@@ -659,7 +661,7 @@ Private Function DrawSheet(ByVal sheetName As String, ByVal parts As Boolean) As
         For i = 1 To gN
             If gS(i) >= 0 And gF(i) > 0 Then
                 f = gF(i)
-                PaintBar ws, fRow(f), i, s0, nC, RowLabel(i) & " " & NzStr(gV(i, C_PART)) & " " & NzStr(gV(i, C_PROC)), False
+                PaintBar ws, fRow(f), i, s0, nC, RowLabel(i) & " " & NzStr(gV(i, C_PART)) & " " & NzStr(gV(i, C_PROC)), False, FurnColor(i)
                 a = MaxL(gS(i), s0) - s0
                 b = MinL(gRel(i), s0 + nC) - s0 - 1
                 For x = a To b
@@ -699,7 +701,7 @@ Private Function DrawSheet(ByVal sheetName As String, ByVal parts As Boolean) As
                 For v = 0 To UBound(sp)
                     k = CLng(sp(v))
                     rr = jRow(j) + k - 1
-                    PaintBar ws, rr, i, s0, nC, RowLabel(i) & " " & NzStr(gV(i, C_PART)), False
+                    PaintBar ws, rr, i, s0, nC, RowLabel(i) & " " & NzStr(gV(i, C_PART)), False, JigColor(i)
                     If k > gJStock(j) Then
                         a = MaxL(gS(i), s0) - s0
                         b = MinL(gRel(i), s0 + nC) - s0 - 1
@@ -903,12 +905,12 @@ Private Function DrawMonth() As Boolean
                     If first > 0 Then
                         .Value = txt
                         .Interior.Pattern = xlSolid
-                        .Interior.Color = RowColor(first)
+                        .Interior.Color = FurnColor(first)
                     Else
                         ' 取出し待ちだけ
-                        .Interior.Color = Lighten(RowColor(hit(1)), 0.7)
+                        .Interior.Color = Lighten(FurnColor(hit(1)), 0.7)
                         .Interior.Pattern = xlPatternLightUp
-                        .Interior.PatternColor = RowColor(hit(1))
+                        .Interior.PatternColor = FurnColor(hit(1))
                     End If
                     If clash Then
                         .Interior.Pattern = xlSolid
@@ -935,11 +937,11 @@ Private Function DrawMonth() As Boolean
                         End If
                         .Value = txt
                         .Interior.Pattern = xlSolid
-                        .Interior.Color = RowColor(i)
+                        .Interior.Color = FurnColor(i)
                     ElseIf .Value = "" Then
-                        .Interior.Color = Lighten(RowColor(i), 0.7)
+                        .Interior.Color = Lighten(FurnColor(i), 0.7)
                         .Interior.Pattern = xlPatternLightUp
-                        .Interior.PatternColor = RowColor(i)
+                        .Interior.PatternColor = FurnColor(i)
                     End If
                     If late Then
                         .Font.Color = RGB(192, 0, 0)
@@ -1072,9 +1074,8 @@ End Function
 
 ' 予約 i を1行に描く（処理中＝塗り、取出し待ち＝斜線、先頭にラベル）
 Private Sub PaintBar(ByVal ws As Worksheet, ByVal row As Long, ByVal i As Long, ByVal s0 As Long, _
-                     ByVal nC As Long, ByVal lbl As String, ByVal warn As Boolean)
-    Dim a As Long, b As Long, e As Long, col As Long
-    col = RowColor(i)
+                     ByVal nC As Long, ByVal lbl As String, ByVal warn As Boolean, ByVal col As Long)
+    Dim a As Long, b As Long, e As Long
     e = gS(i) + gH(i)
     a = MaxL(gS(i), s0) - s0
     b = MinL(e, s0 + nC) - s0 - 1
@@ -1120,6 +1121,29 @@ Private Function DayHasWork(ByVal s As Long) As Boolean
             Exit Function
         End If
     Next h
+End Function
+
+' 予約 i の色：設定シートで炉に色を塗っていればその色、なければ行ごとの自動の色
+Private Function FurnColor(ByVal i As Long) As Long
+    FurnColor = -1
+    If gF(i) > 0 Then FurnColor = gFColor(gF(i))
+    If FurnColor < 0 Then FurnColor = RowColor(i)
+End Function
+
+' 治具の行の色：治具に色を塗っていればその色、なければ炉の色
+Private Function JigColor(ByVal i As Long) As Long
+    JigColor = -1
+    If gJ(i) > 0 Then JigColor = gJColor(gJ(i))
+    If JigColor < 0 Then JigColor = FurnColor(i)
+End Function
+
+' セルの塗りの色（塗りなし = -1）
+Private Function CellFill(ByVal c As Range) As Long
+    If c.Interior.ColorIndex = xlColorIndexNone Then
+        CellFill = -1
+    Else
+        CellFill = c.Interior.Color
+    End If
 End Function
 
 Private Function RowColor(ByVal i As Long) As Long
@@ -1232,6 +1256,7 @@ Private Function LoadSettings(Optional ByVal extra As Variant) As Boolean
     gNF = 0
     ReDim gFName(1 To S_ROWS)
     ReDim gFOK(1 To S_ROWS)
+    ReDim gFColor(1 To S_ROWS)
     For i = 1 To S_ROWS
         nm = NzStr(v(i, 1))
         If nm <> "" Then
@@ -1239,6 +1264,7 @@ Private Function LoadSettings(Optional ByVal extra As Variant) As Boolean
                 gNF = gNF + 1
                 gFName(gNF) = nm
                 gFOK(gNF) = (NzStr(v(i, 2)) <> "×")
+                gFColor(gNF) = CellFill(ws.Cells(S_ROW0 + i - 1, 4))
                 fIdx(nm) = gNF
             End If
         End If
@@ -1250,6 +1276,7 @@ Private Function LoadSettings(Optional ByVal extra As Variant) As Boolean
     gNJ = 0
     ReDim gJName(1 To S_ROWS)
     ReDim gJStock(1 To S_ROWS)
+    ReDim gJColor(1 To S_ROWS)
     For i = 1 To S_ROWS
         nm = NzStr(v(i, 1))
         If nm <> "" Then
@@ -1257,6 +1284,7 @@ Private Function LoadSettings(Optional ByVal extra As Variant) As Boolean
                 gNJ = gNJ + 1
                 gJName(gNJ) = nm
                 gJStock(gNJ) = CLng(NzNum(v(i, 2), 1))
+                gJColor(gNJ) = CellFill(ws.Cells(S_ROW0 + i - 1, 7))
                 jIdx(nm) = gNJ
             End If
         End If

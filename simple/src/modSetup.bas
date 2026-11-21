@@ -39,19 +39,19 @@ End Sub
 Private Sub SetupSettings(ByVal ws As Worksheet)
     Dim y As Long, i As Long, hol As Variant
     Title ws, "設定（炉・治具・稼働時間・休日）", _
-        "ここに登録した炉と治具が、予約シートのプルダウンに出ます。炉が使えない期間は使用可否を×にしてください。"
+        "ここに登録した炉と治具が、予約シートのプルダウンに出ます。炉が使えない期間は使用可否を×にしてください。色の列はセルを塗りつぶすと、その色でガントに描きます（塗りなし＝自動）。"
 
-    HeadCells ws.Range("A3:C3"), Array("炉名", "使用可否", "メモ")
-    HeadCells ws.Range("E3:F3"), Array("治具名", "保有数")
+    HeadCells ws.Range("A3:D3"), Array("炉名", "使用可否", "メモ", "色")
+    HeadCells ws.Range("E3:G3"), Array("治具名", "保有数", "色")
     HeadCells ws.Range("H3:I3"), Array("項目", "値")
     HeadCells ws.Range("K3"), Array("休日一覧")
     ws.Columns("A").ColumnWidth = 16
     ws.Columns("B").ColumnWidth = 8
     ws.Columns("C").ColumnWidth = 14
-    ws.Columns("D").ColumnWidth = 2
+    ws.Columns("D").ColumnWidth = 5
     ws.Columns("E").ColumnWidth = 16
     ws.Columns("F").ColumnWidth = 8
-    ws.Columns("G").ColumnWidth = 2
+    ws.Columns("G").ColumnWidth = 5
     ws.Columns("H").ColumnWidth = 22
     ws.Columns("I").ColumnWidth = 8
     ws.Columns("J").ColumnWidth = 2
@@ -63,6 +63,17 @@ Private Sub SetupSettings(ByVal ws As Worksheet)
     PutRow ws, 4, 5, Array("焼入れラック", 2)
     PutRow ws, 5, 5, Array("真空トレイ", 1)
     PutRow ws, 6, 5, Array("焼戻しカゴ", 4)
+    ' 色（サンプル。塗りなしにすると自動の色）
+    ws.Range("D4").Interior.Color = RGB(91, 155, 213)
+    ws.Range("D5").Interior.Color = RGB(112, 173, 71)
+    ws.Range("D6").Interior.Color = RGB(237, 125, 49)
+    ws.Range("G4").Interior.Color = RGB(142, 105, 184)
+    ws.Range("G5").Interior.Color = RGB(70, 170, 170)
+    ws.Range("G6").Interior.Color = RGB(230, 130, 170)
+    With ws.Range("D4:D43,G4:G43").Borders
+        .LineStyle = xlContinuous
+        .Color = RGB(191, 191, 191)
+    End With
 
     ws.Range("H4").Value = "始業"
     ws.Range("I4").Value = TimeSerial(8, 0, 0)
