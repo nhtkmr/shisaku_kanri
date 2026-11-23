@@ -242,7 +242,8 @@ Public Function CheckAll(Optional ByVal silent As Boolean = True) As Long
             End If
         End If
 
-        ' 終了（念のためここでも入れ直す）・チェック列
+        ' No・終了（念のためここでも入れ直す）・チェック列
+        ws.Cells(r, C_NO).Value = NoValue(r, ws.Cells(r, C_PART).Value)
         ws.Cells(r, C_END).Value = EndValue(ws.Cells(r, C_START).Value, ws.Cells(r, C_HOURS).Value)
         ws.Cells(r, C_CHECK).Value = msg
         With ws.Cells(r, C_CHECK)
@@ -342,23 +343,40 @@ End Sub
 ' セルを手で書き換えたとき（各シートの Worksheet_Change から呼ぶ。build.ps1 が入れる）
 '   予約シート : 処理時間・開始・終了 が変わったら、その行の終了を計算し直す
 '                （終了を手で書き換えても、すぐ 開始＋処理時間 に戻る）
+'                No・品番 が変わったり行を挿入・削除したら、No を振り直す
+'                （No を手で書き換えても、すぐ戻る）
 '   ガント系   : 表示開始日・日数 を書き換えたら、すぐ描き直す
 '==========================================================
 Public Sub OnSheetChange(ByVal ws As Worksheet, ByVal Target As Range)
     Dim hit As Range, ar As Range, r1 As Long, r2 As Long
     Select Case ws.Name
     Case SH_RSV
+        ' No（No・品番の列、行の挿入・削除）
+        Set hit = Intersect(Target, ws.Range(ws.Cells(R_ROW0, C_NO), ws.Cells(ws.Rows.Count, C_PART)))
+        If Not hit Is Nothing Then
+            r2 = R_ROW0
+            For Each ar In hit.Areas
+                r2 = MaxL(r2, MinL(ar.Row + ar.Rows.Count - 1, MaxL(LastDataRow(ws), ar.Row) + 1))
+            Next ar
+            RecalcNos ws, R_ROW0, MaxL(r2, LastDataRow(ws) + 1)
+        End If
+        ' 終了（処理時間・納期・開始・終了の列）
         Set hit = Intersect(Target, ws.Range(ws.Cells(R_ROW0, C_HOURS), ws.Cells(ws.Rows.Count, C_END)))
-        If hit Is Nothing Then Exit Sub
-        For Each ar In hit.Areas
-            r1 = ar.Row
-            r2 = MinL(ar.Row + ar.Rows.Count - 1, MaxL(LastDataRow(ws), r1) + 1)
-            If r2 >= r1 Then RecalcEnds ws, r1, r2
-        Next ar
-        ' 終了の列だけを手で書き換えたときは、自動であることを知らせる
-        If Target.Columns.Count = 1 And Target.Column = C_END And Target.Row >= R_ROW0 Then
-            Notify "終了は 開始＋処理時間 で自動で入ります（手では変えられません）。" & vbLf & _
-                   "変えたいときは 開始 か 処理時間 を直してください。", vbExclamation
+        If Not hit Is Nothing Then
+            For Each ar In hit.Areas
+                r1 = ar.Row
+                r2 = MinL(ar.Row + ar.Rows.Count - 1, MaxL(LastDataRow(ws), r1) + 1)
+                If r2 >= r1 Then RecalcEnds ws, r1, r2
+            Next ar
+        End If
+        ' No・終了の列だけを手で書き換えたときは、自動であることを知らせる
+        If Target.Columns.Count = 1 And Target.Row >= R_ROW0 Then
+            If Target.Column = C_END Then
+                Notify "終了は 開始＋処理時間 で自動で入ります（手では変えられません）。" & vbLf & _
+                       "変えたいときは 開始 か 処理時間 を直してください。", vbExclamation
+            ElseIf Target.Column = C_NO Then
+                Notify "No は品番を入れた行に自動で振られます（手では変えられません）。", vbExclamation
+            End If
         End If
     Case SH_GANTT, SH_PGANTT, SH_MONTH
         If Intersect(Target, ws.Range(G_START_CELL & ":" & G_DAYS_CELL)) Is Nothing Then Exit Sub
@@ -366,6 +384,25 @@ Public Sub OnSheetChange(ByVal ws As Worksheet, ByVal Target As Range)
         DrawGantt True
     End Select
 End Sub
+
+' r1〜r2 行の No を振り直す（品番のある行 = 行番号 − 見出しの行数）
+Private Sub RecalcNos(ByVal ws As Worksheet, ByVal r1 As Long, ByVal r2 As Long)
+    Dim pt As Variant, nos() As Variant, k As Long, n As Long
+    n = r2 - r1 + 1
+    pt = ws.Range(ws.Cells(r1, C_PART), ws.Cells(r2, C_PART)).Value
+    If n = 1 Then pt = Array2(pt)
+    ReDim nos(1 To n, 1 To 1)
+    For k = 1 To n
+        nos(k, 1) = NoValue(r1 + k - 1, pt(k, 1))
+    Next k
+    Application.EnableEvents = False
+    ws.Range(ws.Cells(r1, C_NO), ws.Cells(r2, C_NO)).Value = nos
+    Application.EnableEvents = True
+End Sub
+
+Private Function NoValue(ByVal r As Long, ByVal part As Variant) As Variant
+    If NzStr(part) = "" Then NoValue = Empty Else NoValue = r - R_ROW0 + 1
+End Function
 
 ' r1〜r2 行の終了を 開始＋処理時間 で入れ直す
 Private Sub RecalcEnds(ByVal ws As Worksheet, ByVal r1 As Long, ByVal r2 As Long)
@@ -1247,6 +1284,7 @@ Private Function LoadSettings(Optional ByVal extra As Variant) As Boolean
             If gH(i) < 0 Then gH(i) = 0
             gS(i) = -1
             gE(i) = -1
+            gV(i, C_NO) = NoValue(R_ROW0 + i - 1, gV(i, C_PART))   ' 表示の No と合わせる
         Next i
     End If
 
@@ -1288,7 +1326,7 @@ Private Function LoadSettings(Optional ByVal extra As Variant) As Boolean
     LoadSettings = True
 End Function
 
-' データのある最後の行（No は数式、終了は自動なので見ない）
+' データのある最後の行（No・終了は自動なので見ない）
 Private Function LastDataRow(ByVal ws As Worksheet) As Long
     Dim c As Variant, r As Long, m As Long
     m = R_ROW0 - 1

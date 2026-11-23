@@ -132,9 +132,11 @@ Private Sub SetupReserve(ByVal ws As Worksheet)
     ws.Rows(R_HDR).RowHeight = 30
 
     last = R_ROW0 + N_INPUT - 1
-    ' No は自動
-    ws.Range(ws.Cells(R_ROW0, C_NO), ws.Cells(last, C_NO)).Formula = "=IF(B" & R_ROW0 & "="""","""",ROW()-" & (R_ROW0 - 1) & ")"
-    ws.Range(ws.Cells(R_ROW0, C_NO), ws.Cells(last, C_NO)).HorizontalAlignment = xlCenter
+    ' No は自動（マクロが入れる。手で変えても戻る）。入力欄でないことが分かるよう灰色に
+    With ws.Range(ws.Cells(R_ROW0, C_NO), ws.Cells(last, C_NO))
+        .HorizontalAlignment = xlCenter
+        .Interior.Color = RGB(242, 242, 242)
+    End With
     ' 終了 = 開始 + 処理時間（マクロが入れる。手で変えても戻る）。入力欄でないことが分かるよう灰色に
     With ws.Range(ws.Cells(R_ROW0, C_END), ws.Cells(last, C_END))
         .Font.Color = RGB(0, 70, 170)
