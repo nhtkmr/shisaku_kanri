@@ -39,7 +39,7 @@ End Sub
 Private Sub SetupSettings(ByVal ws As Worksheet)
     Dim y As Long, i As Long, hol As Variant
     Title ws, "設定（炉・治具・稼働時間・休日）", _
-        "ここに登録した炉と治具が、予約シートのプルダウンに出ます。炉が使えない期間は使用可否を×にしてください。色の列はセルを塗りつぶすと、その色でガントに描きます（塗りなし＝自動）。"
+        "ここに登録した炉と治具が、予約シートのプルダウンに出ます。炉が使えない期間は使用可否を×にしてください。色の列はセルを塗りつぶすと、その色で予定表に描きます（塗りなし＝自動）。"
 
     HeadCells ws.Range("A3:D3"), Array("炉名", "使用可否", "メモ", "色")
     HeadCells ws.Range("E3:G3"), Array("治具名", "保有数", "色")
@@ -82,7 +82,7 @@ Private Sub SetupSettings(ByVal ws As Worksheet)
     ws.Range("I4:I5").NumberFormatLocal = "h:mm"
     ws.Range("H6").Value = "土日休み"
     ws.Range("I6").Value = "○"
-    ws.Range("H7").Value = "ガントの夜・休日を詰める"
+    ws.Range("H7").Value = "予定表の夜・休日を詰める"
     ws.Range("I7").Value = "○"
     ws.Range("H9").Value = "※ 1時間単位。始業・終業は「8:00」のように入れる。"
     ws.Range("H9").Font.Size = 9
@@ -174,7 +174,7 @@ Private Sub SetupReserve(ByVal ws As Worksheet)
     b.Caption = "チェック"
     b.OnAction = "CheckButton"
     Set b = ws.Buttons.Add(ws.Cells(1, C_START).Left + 86, 3, 90, 26)
-    b.Caption = "ガント更新"
+    b.Caption = "予定を更新"
     b.OnAction = "DrawGanttButton"
     ws.Rows(1).RowHeight = 24
 
@@ -201,7 +201,7 @@ Private Sub SampleRow(ByVal ws As Worksheet, ByVal r As Long, ByVal part As Stri
     If Not IsEmpty(st) Then ws.Cells(r, C_START).Value = st
 End Sub
 
-'--- ガント（kind: 0 = ガント、1 = 品番ガント、2 = 月間）---
+'--- 予定表（kind: 0 = 炉・治具の予定、1 = 品番の予定、2 = 月間の予定）---
 '   1行目 = ボタン（A〜B 列は固定なので、横にスクロールしても動かない）
 '   A2/B2 = 表示開始日、A3/B3 = 日数、4〜5行目 = 見出し（マクロが描く）
 Private Sub SetupGantt(ByVal ws As Worksheet, ByVal kind As Long)
@@ -228,20 +228,20 @@ Private Sub SetupGantt(ByVal ws As Worksheet, ByVal kind As Long)
     Do While ws.Cells(1, 3).Left < x + 167 + 52 + 4
         ws.Columns(2).ColumnWidth = ws.Columns(2).ColumnWidth + 1
     Loop
-    AddButton ws, x, 66, "ガント更新", "DrawGanttButton"
+    AddButton ws, x, 66, "予定を更新", "DrawGanttButton"
     AddButton ws, x + 69, 52, "← 前週", "PrevWeek"
     AddButton ws, x + 124, 40, "今日", "GoToday"
     AddButton ws, x + 167, 52, "次週 →", "NextWeek"
     Select Case kind
     Case 0
         ws.Cells(2, lc).Value = "表示開始日が空欄なら前日から（日数は最大31）。夜・休日を1列に詰めるかは設定シートで切り替え。"
-        ws.Cells(3, lc).Value = "塗り＝処理中（開始〜終了）　灰色＝稼働時間外（夜・休）　赤＝炉の重なり・治具不足　治具は保有数の分だけ行を分け、使っている品番を表示（足りない分は「不足」の行）"
+        ws.Cells(3, lc).Value = "塗り＝処理中（開始〜終了）　灰色＝稼働時間外（夜・休）　青い見出し＝炉の行　茶色の見出し＝治具の行　赤＝炉の重なり・治具不足　治具は保有数の分だけ行を分け、使っている品番を表示（足りない分は「不足」の行）"
     Case 1
         ws.Cells(2, lc).Value = "表示開始日が空欄なら前日から（日数は最大31）。夜・休日を1列に詰めるかは設定シートで切り替え。"
-        ws.Cells(3, lc).Value = "1行＝1品番。塗り＝処理中（開始〜終了）　灰色＝稼働時間外（夜・休）　赤い縦線＝納期　赤字＝納期遅れ"
+        ws.Cells(3, lc).Value = "1行＝1品番。帯に [炉] と [治具] を表示。塗り＝処理中（開始〜終了）　灰色＝稼働時間外（夜・休）　赤い縦線＝納期　赤字＝納期遅れ"
     Case Else
         ws.Cells(2, lc).Value = "1列＝1日。表示開始日が空欄なら今週の月曜から（日数は最大92）。"
-        ws.Cells(3, lc).Value = "炉の行＝その日に処理する品番　品番の行＝その日の処理　赤＝炉の重なり　赤い縦線＝納期　赤字＝納期遅れ"
+        ws.Cells(3, lc).Value = "■炉 の行＝その日に処理する品番　■品番 の行＝その日の処理　赤＝炉の重なり　赤い縦線＝納期　赤字＝納期遅れ"
     End Select
     ws.Range(ws.Cells(2, lc), ws.Cells(3, lc)).Font.Size = 9
     ws.Range(ws.Cells(2, lc), ws.Cells(3, lc)).Font.Color = RGB(89, 89, 89)

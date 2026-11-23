@@ -4,7 +4,7 @@ Option Explicit
 ' 試作日程 簡易版2（1行 = 熱処理1回）
 '   設定シート : 炉・治具・稼働時間・休日を登録
 '   予約シート : 予約と開始を手で入力 →［チェック］
-'   ガント     : ［ガント更新］
+'   予定表     : ［予定を更新］（炉・治具の予定 / 品番の予定 / 月間の予定）
 '
 '   終了 = 開始 + 処理時間（マクロが値で入れる。終了を手で書き換えても計算し直して戻す）
 '   炉と治具は 開始〜終了 の間ふさがる。重なったらチェック列にエラーを出すだけ
@@ -16,9 +16,9 @@ Option Explicit
 
 Public Const SH_SET As String = "設定"
 Public Const SH_RSV As String = "予約"
-Public Const SH_GANTT As String = "ガント"
-Public Const SH_PGANTT As String = "品番ガント"
-Public Const SH_MONTH As String = "月間"
+Public Const SH_GANTT As String = "炉・治具の予定"
+Public Const SH_PGANTT As String = "品番の予定"
+Public Const SH_MONTH As String = "月間の予定"
 
 ' 設定シート（4行目からデータ）
 Public Const S_ROW0 As Long = 4
@@ -51,6 +51,14 @@ Public Const G_ROW0 As Long = 6
 Private Const G_COL0 As Long = 3
 Private Const G_MAXDAYS As Long = 31
 Private Const M_MAXDAYS As Long = 92
+
+' 区分けの色（見出し行の色 / A〜B 列の薄い色）
+Private Const CLR_F_HEAD As Long = 10638639     ' RGB(47, 85, 162)  炉
+Private Const CLR_F_TINT As Long = 16247773     ' RGB(221, 235, 247)
+Private Const CLR_J_HEAD As Long = 1137349      ' RGB(197, 90, 17)  治具
+Private Const CLR_J_TINT As Long = 14083324     ' RGB(252, 228, 214)
+Private Const CLR_P_HEAD As Long = 4627010      ' RGB(66, 154, 70)  品番
+Private Const CLR_P_TINT As Long = 14348258     ' RGB(226, 239, 218)
 
 ' 時刻の比較の誤差（30秒）。終了と次の開始がぴったりなら重なりにしない
 Private Const EPS As Double = 30# / 86400#
@@ -280,9 +288,9 @@ Private Function RowLabel(ByVal i As Long) As String
 End Function
 '==========================================================
 ' ガント
-'   ガント     : 行 = 炉と治具（1列 = 1時間。設定シート I7=○ なら夜・休日を1列に詰める）
-'   品番ガント : 行 = 品番（同上、納期の赤線つき）
-'   月間       : 1列 = 1日、行 = 炉と品番
+'   炉・治具の予定 : 行 = 炉と治具（1列 = 1時間。設定シート I7=○ なら夜・休日を1列に詰める）
+'   品番の予定     : 行 = 品番（同上、納期の赤線つき）
+'   月間の予定     : 1列 = 1日、行 = 炉と品番
 '   どのシートも B2 = 表示開始日（空欄なら既定）、B3 = 日数
 '==========================================================
 Public Sub DrawGantt(Optional ByVal show As Boolean = False)
@@ -494,7 +502,7 @@ Private Function DrawSheet(ByVal sheetName As String, ByVal parts As Boolean) As
     Dim a As Long, b As Long, r As Long, lastR As Long, v As Long, q As Long
     Dim fRow() As Long, jRow() As Long
     Dim pRow As Object, nm As String, lbl As String, late As Boolean, isWork As Boolean
-    Dim jN() As Long, lanes() As Long, k As Long, rr As Long, t As Long
+    Dim jN() As Long, lanes() As Long, k As Long, rr As Long, t As Long, secF As Long, secJ As Long
 
     Set ws = ThisWorkbook.Worksheets(sheetName)
     d0 = StartDate(ws)
@@ -580,14 +588,19 @@ Private Function DrawSheet(ByVal sheetName As String, ByVal parts As Boolean) As
             End If
         Next i
     Else
+        ' 炉の区分け（見出し行 → 炉の行）
+        secF = r
+        r = r + 1
         For f = 1 To gNF
             fRow(f) = r
             ws.Cells(r, 1).Value = gFName(f)
             If gFOK(f) Then ws.Cells(r, 2).Value = "炉" Else ws.Cells(r, 2).Value = "炉（使用不可）"
             r = r + 1
         Next f
-        ' 治具：保有数の分だけ行（レーン）を作り、どの予約が使うかを割り当てる
+        ' 治具の区分け：保有数の分だけ行（レーン）を作り、どの予約が使うかを割り当てる
         AssignJigLanes s0, nC, jN, lanes
+        secJ = r
+        r = r + 1
         For j = 1 To gNJ
             jRow(j) = r
             For k = 1 To jN(j)
@@ -611,10 +624,10 @@ Private Function DrawSheet(ByVal sheetName As String, ByVal parts As Boolean) As
     End With
     ws.Range(ws.Cells(G_ROW0, 1), ws.Cells(lastR, 2)).Font.Size = 9
     If Not parts Then
-        For j = 1 To gNJ
+        For j = 2 To gNJ
             With ws.Range(ws.Cells(jRow(j), 1), ws.Cells(jRow(j), lastC)).Borders(xlEdgeTop)
                 .LineStyle = xlContinuous
-                If j = 1 Then .Weight = xlMedium Else .Weight = xlThin
+                .Weight = xlThin
                 .Color = RGB(128, 128, 128)
             End With
         Next j
@@ -635,6 +648,14 @@ Private Function DrawSheet(ByVal sheetName As String, ByVal parts As Boolean) As
         End If
     Loop
 
+    '--- 炉と治具の区分け（見出し行と、A〜B 列の色）---
+    If Not parts Then
+        SectionHead ws, secF, lastC, "■ 炉（" & gNF & "台）", CLR_F_HEAD
+        If gNF > 0 Then ws.Range(ws.Cells(secF + 1, 1), ws.Cells(secJ - 1, 2)).Interior.Color = CLR_F_TINT
+        SectionHead ws, secJ, lastC, "■ 治具（" & gNJ & "種類）", CLR_J_HEAD
+        If lastR > secJ Then ws.Range(ws.Cells(secJ + 1, 1), ws.Cells(lastR, 2)).Interior.Color = CLR_J_TINT
+    End If
+
     If parts Then
         '--- 品番の行：予約 ---
         For i = 1 To gN
@@ -642,7 +663,8 @@ Private Function DrawSheet(ByVal sheetName As String, ByVal parts As Boolean) As
             If gS(i) >= 0 And nm <> "" Then
                 late = False
                 If IsDateV(gV(i, C_DUE)) Then late = (gEd(i) > DueEnd(i) + EPS)
-                lbl = RowLabel(i) & " " & NzStr(gV(i, C_PROC)) & "(" & NzStr(gV(i, C_FURN)) & ")"
+                lbl = RowLabel(i) & " " & NzStr(gV(i, C_PROC)) & " [炉]" & NzStr(gV(i, C_FURN))
+                If NzStr(gV(i, C_JIG)) <> "" Then lbl = lbl & " [治具]" & NzStr(gV(i, C_JIG))
                 If late Then lbl = lbl & " 納期遅れ"
                 PaintBar ws, pRow(nm), i, s0, nC, lbl, late, FurnColor(i)
             End If
@@ -757,6 +779,19 @@ Private Function DrawSheet(ByVal sheetName As String, ByVal parts As Boolean) As
     DrawSheet = True
 End Function
 
+' 区分けの見出し行（行全体を濃い色、白い太字）
+Private Sub SectionHead(ByVal ws As Worksheet, ByVal r As Long, ByVal lastC As Long, ByVal txt As String, ByVal clr As Long)
+    With ws.Range(ws.Cells(r, 1), ws.Cells(r, lastC))
+        .Interior.Pattern = xlSolid
+        .Interior.Color = clr
+        .Font.Color = RGB(255, 255, 255)
+        .Font.Bold = True
+        .RowHeight = 15
+    End With
+    ws.Cells(r, 1).Value = txt
+    ws.Cells(r, 1).Font.Size = 9
+End Sub
+
 ' 列 c に入っている最初のスロット（表示開始からのオフセット）
 Private Function FirstSlotOfCol(ByVal c As Long, ByVal nC As Long) As Long
     Dim lo As Long, hi As Long, m As Long
@@ -776,6 +811,7 @@ End Function
 Private Function DrawMonth() As Boolean
     Dim ws As Worksheet, d0 As Date, days As Long, s0 As Long, ds As Long, de As Long
     Dim f As Long, i As Long, k As Long, d As Long, c As Long, r As Long, lastR As Long
+    Dim fr0 As Long, secP As Long
     Dim pRow As Object, nm As String, txt As String
     Dim clash As Boolean, late As Boolean, lastC As Long, dd As Date
     Dim hit() As Long, nh As Long, a As Long, b As Long
@@ -820,13 +856,14 @@ Private Function DrawMonth() As Boolean
     ws.Cells(G_H2, 1).Value = "（1列＝1日）"
     ws.Cells(G_H2, 1).Font.Size = 8
 
-    '--- 行 ---
-    r = G_ROW0
+    '--- 行（■炉 の見出し → 炉、■品番 の見出し → 品番）---
+    fr0 = G_ROW0 + 1
     For f = 1 To gNF
-        ws.Cells(r + f - 1, 1).Value = gFName(f)
-        If gFOK(f) Then ws.Cells(r + f - 1, 2).Value = "炉" Else ws.Cells(r + f - 1, 2).Value = "炉（使用不可）"
+        ws.Cells(fr0 + f - 1, 1).Value = gFName(f)
+        If gFOK(f) Then ws.Cells(fr0 + f - 1, 2).Value = "炉" Else ws.Cells(fr0 + f - 1, 2).Value = "炉（使用不可）"
     Next f
-    r = r + gNF
+    secP = fr0 + gNF
+    r = secP + 1
     Set pRow = CreateObject("Scripting.Dictionary")
     For i = 1 To gN
         nm = NzStr(gV(i, C_PART))
@@ -846,9 +883,6 @@ Private Function DrawMonth() As Boolean
         .VerticalAlignment = xlCenter
     End With
     ws.Range(ws.Cells(G_ROW0, 1), ws.Cells(lastR, 2)).Font.Size = 9
-    If pRow.Count > 0 Then
-        ws.Range(ws.Cells(G_ROW0 + gNF, 1), ws.Cells(G_ROW0 + gNF, lastC)).Borders(xlEdgeTop).Weight = xlMedium
-    End If
 
     '--- 休日の列 ---
     For d = 0 To days - 1
@@ -856,6 +890,12 @@ Private Function DrawMonth() As Boolean
             ws.Range(ws.Cells(G_ROW0, G_COL0 + d), ws.Cells(lastR, G_COL0 + d)).Interior.Color = RGB(230, 230, 230)
         End If
     Next d
+
+    '--- 区分け（見出し行と、A〜B 列の色）---
+    SectionHead ws, G_ROW0, lastC, "■ 炉（" & gNF & "台）", CLR_F_HEAD
+    If gNF > 0 Then ws.Range(ws.Cells(fr0, 1), ws.Cells(secP - 1, 2)).Interior.Color = CLR_F_TINT
+    SectionHead ws, secP, lastC, "■ 品番（" & pRow.Count & "）", CLR_P_HEAD
+    If lastR > secP Then ws.Range(ws.Cells(secP + 1, 1), ws.Cells(lastR, 2)).Interior.Color = CLR_P_TINT
 
     ReDim hit(1 To MaxL(gN, 1))
     For d = 0 To days - 1
@@ -887,7 +927,7 @@ Private Function DrawMonth() As Boolean
                         If Overlap(hit(a), hit(b)) Then clash = True
                     Next b
                 Next a
-                With ws.Cells(G_ROW0 + f - 1, c)
+                With ws.Cells(fr0 + f - 1, c)
                     .Value = txt
                     .Interior.Pattern = xlSolid
                     .Interior.Color = FurnColor(hit(1))
