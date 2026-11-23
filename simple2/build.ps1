@@ -53,9 +53,13 @@ try {
     $xl.Run('SetQuiet', $false)
     # the setup module is only needed once
     $wb.VBProject.VBComponents.Remove($wb.VBProject.VBComponents.Item('modSetup'))
-    # double-click on a date cell opens the calendar (all 5 sheets)
+    # double-click on a date cell opens the calendar; typing the gantt start date / days redraws (all 5 sheets)
     $ev = "Private Sub Worksheet_BeforeDoubleClick(ByVal Target As Range, Cancel As Boolean)`r`n" +
           "    If OnDateDoubleClick(Me, Target) Then Cancel = True`r`n" +
+          "End Sub`r`n" +
+          "`r`n" +
+          "Private Sub Worksheet_Change(ByVal Target As Range)`r`n" +
+          "    OnSheetChange Me, Target`r`n" +
           "End Sub`r`n"
     foreach ($ws in $wb.Worksheets) {
         Set-ModuleCode $vbp.VBComponents.Item($ws.CodeName) $ev

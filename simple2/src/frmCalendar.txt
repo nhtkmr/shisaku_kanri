@@ -28,7 +28,10 @@ Private WithEvents btnNext As MSForms.CommandButton
 Private WithEvents btnToday As MSForms.CommandButton
 Private WithEvents btnClear As MSForms.CommandButton
 Private WithEvents btnCancel As MSForms.CommandButton
-Private lblMonth As MSForms.Label
+Private WithEvents cboYear As MSForms.ComboBox    ' 年（プルダウンで一気に飛べる）
+Private WithEvents cboMonth As MSForms.ComboBox   ' 月
+Private mSync As Boolean           ' プルダウンをコードで合わせている最中（Change を無視）
+Private mYear0 As Long             ' 年のプルダウンの最初の年
 Private cboHour As MSForms.ComboBox
 
 ' 値を受け取って画面を作る
@@ -60,15 +63,29 @@ Private Sub Build()
     '--- 月の切り替え ---
     Set btnPrev = AddButton(ChrW(&H25C0), M, M, 28, 22)
     Set btnNext = AddButton(ChrW(&H25B6), M + w - 28, M, 28, 22)
-    Set lblMonth = Me.Controls.Add("Forms.Label.1")
-    With lblMonth
+    ' 年・月のプルダウン（◀▶で1か月ずつ、プルダウンで何年前でも一気に）
+    Set cboYear = Me.Controls.Add("Forms.ComboBox.1")
+    With cboYear
         .Left = M + 32
-        .Top = M + 4
-        .Width = w - 64
-        .Height = 18
-        .TextAlign = 2
-        .Font.Size = 11
-        .Font.Bold = True
+        .Top = M + 1
+        .Width = 74
+        .Height = 20
+        .Style = 2            ' リストから選ぶだけ
+        .Font.Size = 10
+        .ListRows = 12
+    End With
+    Set cboMonth = Me.Controls.Add("Forms.ComboBox.1")
+    With cboMonth
+        .Left = M + 32 + 78
+        .Top = M + 1
+        .Width = w - 64 - 78
+        .Height = 20
+        .Style = 2
+        .Font.Size = 10
+        .ListRows = 12
+        For h = 1 To 12
+            .AddItem h & "月"
+        Next h
     End With
 
     '--- 曜日 ---
@@ -176,7 +193,7 @@ End Sub
 
 Private Sub Render()
     Dim i As Long, d As Date, n As Long
-    lblMonth.Caption = Format(mMonth, "yyyy年m月")
+    SyncCombos
     mFirst = mMonth - (Weekday(mMonth, vbMonday) - 1)
     For i = 1 To 42
         d = mFirst + i - 1
@@ -204,6 +221,35 @@ Private Sub Render()
             End If
         End With
     Next i
+End Sub
+
+' 年・月のプルダウンを表示中の月に合わせる（年の候補は表示中の年の10年前〜5年後）
+Private Sub SyncCombos()
+    Dim y As Long, i As Long
+    mSync = True
+    y = Year(mMonth)
+    If cboYear.ListCount = 0 Or y < mYear0 Or y > mYear0 + cboYear.ListCount - 1 Then
+        cboYear.Clear
+        mYear0 = y - 10
+        For i = mYear0 To y + 5
+            cboYear.AddItem i & "年"
+        Next i
+    End If
+    cboYear.ListIndex = y - mYear0
+    cboMonth.ListIndex = Month(mMonth) - 1
+    mSync = False
+End Sub
+
+Private Sub cboYear_Change()
+    If mSync Or cboYear.ListIndex < 0 Then Exit Sub
+    mMonth = DateSerial(mYear0 + cboYear.ListIndex, Month(mMonth), 1)
+    Render
+End Sub
+
+Private Sub cboMonth_Change()
+    If mSync Or cboMonth.ListIndex < 0 Then Exit Sub
+    mMonth = DateSerial(Year(mMonth), cboMonth.ListIndex + 1, 1)
+    Render
 End Sub
 
 Private Function IsHoliday(ByVal n As Long) As Boolean

@@ -318,7 +318,7 @@ Public Sub GoToday()
     Dim ws As Worksheet
     gSpeed = 0
     Set ws = GanttSheetOrDefault()
-    ws.Range(G_START_CELL).ClearContents
+    SetCell ws.Range(G_START_CELL), Empty
     DrawGantt True
 End Sub
 
@@ -326,8 +326,28 @@ Private Sub ShiftStart(ByVal n As Long)
     Dim ws As Worksheet
     gSpeed = 0
     Set ws = GanttSheetOrDefault()
-    ws.Range(G_START_CELL).Value = StartDate(ws) + n
+    SetCell ws.Range(G_START_CELL), StartDate(ws) + n
     DrawGantt True
+End Sub
+
+' セルに書く（書いたことで Worksheet_Change が走らないようにする）
+Private Sub SetCell(ByVal c As Range, ByVal v As Variant)
+    Application.EnableEvents = False
+    If IsEmpty(v) Then c.ClearContents Else c.Value = v
+    Application.EnableEvents = True
+End Sub
+
+'==========================================================
+' セルを手で書き換えたとき（各シートの Worksheet_Change から呼ぶ。build.ps1 が入れる）
+'   ガント系の 表示開始日・日数 を書き換えたら、すぐ描き直す
+'==========================================================
+Public Sub OnSheetChange(ByVal ws As Worksheet, ByVal Target As Range)
+    Select Case ws.Name
+    Case SH_GANTT, SH_PGANTT, SH_MONTH
+        If Intersect(Target, ws.Range(G_START_CELL & ":" & G_DAYS_CELL)) Is Nothing Then Exit Sub
+        gSpeed = 0
+        DrawGantt True
+    End Select
 End Sub
 
 Private Function GanttSheetOrDefault() As Worksheet
@@ -1032,7 +1052,7 @@ Public Function OnDateDoubleClick(ByVal ws As Worksheet, ByVal Target As Range) 
 
     st = PickDate(c.Value, (kind = 2), v)
     If st = 0 Then Exit Function
-    If st = 1 Then c.Value = v Else c.ClearContents
+    If st = 1 Then SetCell c, v Else SetCell c, Empty
 
     gSpeed = 0
     Select Case kind
@@ -1303,7 +1323,10 @@ Private Function MinD(ByVal a As Double, ByVal b As Double) As Double
 End Function
 
 Private Sub SpeedOn()
-    If gSpeed = 0 Then Application.ScreenUpdating = False
+    If gSpeed = 0 Then
+        Application.ScreenUpdating = False
+        Application.EnableEvents = False   ' マクロが書くたびに Worksheet_Change が走らないように
+    End If
     gSpeed = gSpeed + 1
 End Sub
 
@@ -1312,6 +1335,7 @@ Private Sub SpeedOff()
     If gSpeed <= 0 Then
         gSpeed = 0
         Application.ScreenUpdating = True
+        Application.EnableEvents = True
     End If
 End Sub
 
