@@ -201,7 +201,7 @@ Private Sub SampleRow(ByVal ws As Worksheet, ByVal r As Long, ByVal part As Stri
     If Not IsEmpty(st) Then ws.Cells(r, C_START).Value = st
 End Sub
 
-'--- 予定表（kind: 0 = 炉・治具の予定、1 = 品番の予定、2 = 月間の予定）---
+'--- 予定表（kind: 0 = 炉・治具、1 = 品番、2 = 月間）---
 '   1行目 = ボタン（A〜B 列は固定なので、横にスクロールしても動かない）
 '   A2/B2 = 表示開始日、A3/B3 = 日数、4〜5行目 = 見出し（マクロが描く）
 Private Sub SetupGantt(ByVal ws As Worksheet, ByVal kind As Long)
@@ -235,7 +235,7 @@ Private Sub SetupGantt(ByVal ws As Worksheet, ByVal kind As Long)
     Select Case kind
     Case 0
         ws.Cells(2, lc).Value = "表示開始日が空欄なら前日から（日数は最大31）。夜・休日を1列に詰めるかは設定シートで切り替え。"
-        ws.Cells(3, lc).Value = "塗り＝処理中（開始〜終了）　灰色＝稼働時間外（夜・休）　青い見出し＝炉の行　茶色の見出し＝治具の行　赤＝炉の重なり・治具不足　治具は保有数の分だけ行を分け、使っている品番を表示（足りない分は「不足」の行）"
+        ws.Cells(3, lc).Value = "塗り＝処理中（開始〜終了）　灰色＝稼働時間外（夜・休）　■炉・■治具 の見出しの下がそれぞれの行　赤＝炉の重なり・治具不足　治具は保有数の分だけ行を分け、使っている品番を表示（足りない分は「不足」の行）"
     Case 1
         ws.Cells(2, lc).Value = "表示開始日が空欄なら前日から（日数は最大31）。夜・休日を1列に詰めるかは設定シートで切り替え。"
         ws.Cells(3, lc).Value = "1行＝1品番。帯に [炉] と [治具] を表示。塗り＝処理中（開始〜終了）　灰色＝稼働時間外（夜・休）　赤い縦線＝納期　赤字＝納期遅れ"

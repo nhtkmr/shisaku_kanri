@@ -4,7 +4,7 @@ Option Explicit
 ' 試作日程 簡易版2（1行 = 熱処理1回）
 '   設定シート : 炉・治具・稼働時間・休日を登録
 '   予約シート : 予約と開始を手で入力 →［チェック］
-'   予定表     : ［予定を更新］（炉・治具の予定 / 品番の予定 / 月間の予定）
+'   予定表     : ［予定を更新］（炉・治具 / 品番 / 月間）
 '
 '   終了 = 開始 + 処理時間（マクロが値で入れる。終了を手で書き換えても計算し直して戻す）
 '   炉と治具は 開始〜終了 の間ふさがる。重なったらチェック列にエラーを出すだけ
@@ -16,9 +16,9 @@ Option Explicit
 
 Public Const SH_SET As String = "設定"
 Public Const SH_RSV As String = "予約"
-Public Const SH_GANTT As String = "炉・治具の予定"
-Public Const SH_PGANTT As String = "品番の予定"
-Public Const SH_MONTH As String = "月間の予定"
+Public Const SH_GANTT As String = "炉・治具"
+Public Const SH_PGANTT As String = "品番"
+Public Const SH_MONTH As String = "月間"
 
 ' 設定シート（4行目からデータ）
 Public Const S_ROW0 As Long = 4
@@ -52,13 +52,10 @@ Private Const G_COL0 As Long = 3
 Private Const G_MAXDAYS As Long = 31
 Private Const M_MAXDAYS As Long = 92
 
-' 区分けの色（見出し行の色 / A〜B 列の薄い色）
-Private Const CLR_F_HEAD As Long = 10638639     ' RGB(47, 85, 162)  炉
-Private Const CLR_F_TINT As Long = 16247773     ' RGB(221, 235, 247)
-Private Const CLR_J_HEAD As Long = 1137349      ' RGB(197, 90, 17)  治具
-Private Const CLR_J_TINT As Long = 14083324     ' RGB(252, 228, 214)
-Private Const CLR_P_HEAD As Long = 4627010      ' RGB(66, 154, 70)  品番
-Private Const CLR_P_TINT As Long = 14348258     ' RGB(226, 239, 218)
+' 区分けの見出し行の色（淡い色。文字は濃い灰色）
+Private Const CLR_F_HEAD As Long = 16446186     ' RGB(234, 242, 250)  炉
+Private Const CLR_J_HEAD As Long = 15134973     ' RGB(253, 240, 230)  治具
+Private Const CLR_P_HEAD As Long = 15267309     ' RGB(237, 245, 232)  品番
 
 ' 時刻の比較の誤差（30秒）。終了と次の開始がぴったりなら重なりにしない
 Private Const EPS As Double = 30# / 86400#
@@ -288,9 +285,9 @@ Private Function RowLabel(ByVal i As Long) As String
 End Function
 '==========================================================
 ' ガント
-'   炉・治具の予定 : 行 = 炉と治具（1列 = 1時間。設定シート I7=○ なら夜・休日を1列に詰める）
-'   品番の予定     : 行 = 品番（同上、納期の赤線つき）
-'   月間の予定     : 1列 = 1日、行 = 炉と品番
+'   炉・治具 : 行 = 炉と治具（1列 = 1時間。設定シート I7=○ なら夜・休日を1列に詰める）
+'   品番     : 行 = 品番（同上、納期の赤線つき）
+'   月間     : 1列 = 1日、行 = 炉と品番
 '   どのシートも B2 = 表示開始日（空欄なら既定）、B3 = 日数
 '==========================================================
 Public Sub DrawGantt(Optional ByVal show As Boolean = False)
@@ -502,7 +499,7 @@ Private Function DrawSheet(ByVal sheetName As String, ByVal parts As Boolean) As
     Dim a As Long, b As Long, r As Long, lastR As Long, v As Long, q As Long
     Dim fRow() As Long, jRow() As Long
     Dim pRow As Object, nm As String, lbl As String, late As Boolean, isWork As Boolean
-    Dim jN() As Long, lanes() As Long, k As Long, rr As Long, t As Long, secF As Long, secJ As Long
+    Dim jN() As Long, lanes() As Long, k As Long, rr As Long, t As Long, secF As Long, secJ As Long, gap As Long
 
     Set ws = ThisWorkbook.Worksheets(sheetName)
     d0 = StartDate(ws)
@@ -597,6 +594,9 @@ Private Function DrawSheet(ByVal sheetName As String, ByVal parts As Boolean) As
             If gFOK(f) Then ws.Cells(r, 2).Value = "炉" Else ws.Cells(r, 2).Value = "炉（使用不可）"
             r = r + 1
         Next f
+        ' 炉と治具の間は1行あける
+        gap = r
+        r = r + 1
         ' 治具の区分け：保有数の分だけ行（レーン）を作り、どの予約が使うかを割り当てる
         AssignJigLanes s0, nC, jN, lanes
         secJ = r
@@ -651,9 +651,7 @@ Private Function DrawSheet(ByVal sheetName As String, ByVal parts As Boolean) As
     '--- 炉と治具の区分け（見出し行と、A〜B 列の色）---
     If Not parts Then
         SectionHead ws, secF, lastC, "■ 炉（" & gNF & "台）", CLR_F_HEAD
-        If gNF > 0 Then ws.Range(ws.Cells(secF + 1, 1), ws.Cells(secJ - 1, 2)).Interior.Color = CLR_F_TINT
         SectionHead ws, secJ, lastC, "■ 治具（" & gNJ & "種類）", CLR_J_HEAD
-        If lastR > secJ Then ws.Range(ws.Cells(secJ + 1, 1), ws.Cells(lastR, 2)).Interior.Color = CLR_J_TINT
     End If
 
     If parts Then
@@ -775,6 +773,7 @@ Private Function DrawSheet(ByVal sheetName As String, ByVal parts As Boolean) As
         End With
     End If
 
+    If gap > 0 Then GapRow ws, gap, lastC
     SpeedOff
     DrawSheet = True
 End Function
@@ -784,12 +783,24 @@ Private Sub SectionHead(ByVal ws As Worksheet, ByVal r As Long, ByVal lastC As L
     With ws.Range(ws.Cells(r, 1), ws.Cells(r, lastC))
         .Interior.Pattern = xlSolid
         .Interior.Color = clr
-        .Font.Color = RGB(255, 255, 255)
+        .Font.Color = RGB(64, 64, 64)
         .Font.Bold = True
         .RowHeight = 15
     End With
     ws.Cells(r, 1).Value = txt
     ws.Cells(r, 1).Font.Size = 9
+End Sub
+
+' 区分けの間のあけた行（色・線なし、低め）
+Private Sub GapRow(ByVal ws As Worksheet, ByVal r As Long, ByVal lastC As Long)
+    With ws.Range(ws.Cells(r, 1), ws.Cells(r, lastC))
+        .ClearContents
+        .Interior.Pattern = xlNone
+        .Borders(xlInsideVertical).LineStyle = xlNone
+        .Borders(xlEdgeLeft).LineStyle = xlNone
+        .Borders(xlEdgeRight).LineStyle = xlNone
+        .RowHeight = 9
+    End With
 End Sub
 
 ' 列 c に入っている最初のスロット（表示開始からのオフセット）
@@ -862,7 +873,7 @@ Private Function DrawMonth() As Boolean
         ws.Cells(fr0 + f - 1, 1).Value = gFName(f)
         If gFOK(f) Then ws.Cells(fr0 + f - 1, 2).Value = "炉" Else ws.Cells(fr0 + f - 1, 2).Value = "炉（使用不可）"
     Next f
-    secP = fr0 + gNF
+    secP = fr0 + gNF + 1          ' 炉と品番の間は1行あける
     r = secP + 1
     Set pRow = CreateObject("Scripting.Dictionary")
     For i = 1 To gN
@@ -893,9 +904,7 @@ Private Function DrawMonth() As Boolean
 
     '--- 区分け（見出し行と、A〜B 列の色）---
     SectionHead ws, G_ROW0, lastC, "■ 炉（" & gNF & "台）", CLR_F_HEAD
-    If gNF > 0 Then ws.Range(ws.Cells(fr0, 1), ws.Cells(secP - 1, 2)).Interior.Color = CLR_F_TINT
     SectionHead ws, secP, lastC, "■ 品番（" & pRow.Count & "）", CLR_P_HEAD
-    If lastR > secP Then ws.Range(ws.Cells(secP + 1, 1), ws.Cells(lastR, 2)).Interior.Color = CLR_P_TINT
 
     ReDim hit(1 To MaxL(gN, 1))
     For d = 0 To days - 1
@@ -1009,6 +1018,7 @@ Private Function DrawMonth() As Boolean
         End With
     End If
 
+    GapRow ws, secP - 1, lastC
     SpeedOff
     DrawMonth = True
 End Function

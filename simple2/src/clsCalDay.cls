@@ -9,7 +9,7 @@ Attribute VB_PredeclaredId = False
 Attribute VB_Exposed = False
 Option Explicit
 '==========================================================
-' カレンダーの日付ボタン1個（クリックをフォームに伝える）
+' カレンダーの日付ボタン1個（クリック・ダブルクリックをフォームに伝える）
 '==========================================================
 
 Public WithEvents Btn As MSForms.CommandButton
@@ -18,4 +18,8 @@ Public Idx As Long
 
 Private Sub Btn_Click()
     If Not Owner Is Nothing Then Owner.DayClicked Idx
+End Sub
+
+Private Sub Btn_DblClick(ByVal Cancel As MSForms.ReturnBoolean)
+    If Not Owner Is Nothing Then Owner.DayDblClicked Idx
 End Sub

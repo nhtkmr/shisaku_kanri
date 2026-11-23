@@ -21,18 +21,20 @@ Private Const CH As Single = 22    ' 日付ボタンの高さ
 Private mDays(1 To 42) As clsCalDay
 Private mMonth As Date             ' 表示している月の1日
 Private mFirst As Date             ' 表の左上の日
-Private mSel As Long               ' 今の値の日（なければ 0）
+Private mSel As Long               ' 選んでいる日（最初は今の値。なければ 0）
 
 Private WithEvents btnPrev As MSForms.CommandButton
 Private WithEvents btnNext As MSForms.CommandButton
 Private WithEvents btnToday As MSForms.CommandButton
 Private WithEvents btnClear As MSForms.CommandButton
 Private WithEvents btnCancel As MSForms.CommandButton
+Private WithEvents btnOK As MSForms.CommandButton
+Private lblSel As MSForms.Label    ' 選んでいる日時の表示
 Private WithEvents cboYear As MSForms.ComboBox    ' 年（プルダウンで一気に飛べる）
 Private WithEvents cboMonth As MSForms.ComboBox   ' 月
 Private mSync As Boolean           ' プルダウンをコードで合わせている最中（Change を無視）
 Private mYear0 As Long             ' 年のプルダウンの最初の年
-Private cboHour As MSForms.ComboBox
+Private WithEvents cboHour As MSForms.ComboBox
 
 ' 値を受け取って画面を作る
 Public Sub Setup(ByVal curValue As Variant, ByVal pickTime As Boolean, ByVal hFrom As Long, _
@@ -145,10 +147,25 @@ Private Sub Build()
         y = y + 26
     End If
 
-    '--- 下のボタン ---
-    Set btnToday = AddButton("今日", M, y, 48, 22)
-    Set btnClear = AddButton("クリア", M + w - 112, y, 50, 22)
+    '--- 選んでいる日時 ---
+    Set lblSel = Me.Controls.Add("Forms.Label.1")
+    With lblSel
+        .Left = M
+        .Top = y + 2
+        .Width = w
+        .Height = 16
+        .Font.Size = 10
+        .Font.Bold = True
+    End With
+    y = y + 22
+
+    '--- 下のボタン（日付を押して選び、［OK］で入力）---
+    Set btnToday = AddButton("今日", M, y, 44, 22)
+    Set btnClear = AddButton("クリア", M + 48, y, 46, 22)
+    Set btnOK = AddButton("OK", M + w - 112, y, 50, 22)
     Set btnCancel = AddButton("キャンセル", M + w - 58, y, 58, 22)
+    btnOK.Default = True       ' Enter で OK
+    btnCancel.Cancel = True    ' Esc でキャンセル
     y = y + 22 + M
 
     '--- フォームの大きさ（枠の分を足す）---
@@ -167,6 +184,7 @@ Private Sub Build()
     End If
     State = 0
     Render
+    UpdateSel
 End Sub
 
 ' フォームと日付ボタンの相互参照を切る（閉じたあとに呼ぶ）
@@ -181,14 +199,52 @@ Public Sub Cleanup()
     Next i
 End Sub
 
-' 日付ボタンが押された
+' 日付ボタンが押された：その日を選ぶだけ（入力は［OK］）
 Public Sub DayClicked(ByVal idx As Long)
-    Dim d As Date
-    d = mFirst + idx - 1
-    If WithTime Then d = d + TimeSerial(HourFrom + MaxZero(cboHour.ListIndex), 0, 0)
-    Result = d
+    mSel = CLng(mFirst + idx - 1)
+    Render
+    UpdateSel
+End Sub
+
+' 日付ボタンをダブルクリック：選んですぐ OK
+Public Sub DayDblClicked(ByVal idx As Long)
+    DayClicked idx
+    btnOK_Click
+End Sub
+
+' 選んでいる日時（時刻つき）
+Private Function SelValue() As Date
+    SelValue = CDate(mSel)
+    If WithTime Then SelValue = SelValue + TimeSerial(HourFrom + MaxZero(cboHour.ListIndex), 0, 0)
+End Function
+
+Private Sub UpdateSel()
+    If lblSel Is Nothing Then Exit Sub
+    If mSel = 0 Then
+        lblSel.Caption = "日付を押して選び、［OK］"
+        lblSel.ForeColor = RGB(128, 128, 128)
+    ElseIf WithTime Then
+        lblSel.Caption = "選択：" & Format(SelValue(), "yyyy/m/d(aaa) h:mm")
+        lblSel.ForeColor = RGB(0, 0, 0)
+    Else
+        lblSel.Caption = "選択：" & Format(SelValue(), "yyyy/m/d(aaa)")
+        lblSel.ForeColor = RGB(0, 0, 0)
+    End If
+End Sub
+
+Private Sub btnOK_Click()
+    If mSel = 0 Then
+        lblSel.Caption = "先に日付を押してください"
+        lblSel.ForeColor = RGB(200, 0, 0)
+        Exit Sub
+    End If
+    Result = SelValue()
     State = 1
     Me.Hide
+End Sub
+
+Private Sub cboHour_Change()
+    UpdateSel
 End Sub
 
 Private Sub Render()
@@ -211,7 +267,7 @@ Private Sub Render()
             Else
                 .ForeColor = RGB(0, 0, 0)
             End If
-            ' 背景：今の値は黄色、今日は水色
+            ' 背景：選んでいる日は黄色、今日は水色
             If n = mSel Then
                 .BackColor = RGB(255, 217, 102)
             ElseIf n = CLng(Date) Then
