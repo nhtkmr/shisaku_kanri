@@ -199,50 +199,58 @@ Private Sub SampleRow(ByVal ws As Worksheet, ByVal r As Long, ByVal part As Stri
 End Sub
 
 '--- ガント（kind: 0 = ガント、1 = 品番ガント、2 = 月間）---
+'   1行目 = ボタン（A〜B 列は固定なので、横にスクロールしても動かない）
+'   A2/B2 = 表示開始日、A3/B3 = 日数、4〜5行目 = 見出し（マクロが描く）
 Private Sub SetupGantt(ByVal ws As Worksheet, ByVal kind As Long)
     Dim x As Double, lc As Long
-    ws.Range("A1").Value = "表示開始日"
-    ws.Range("A2").Value = "日数"
-    ws.Range("B1").NumberFormatLocal = "yyyy/m/d"
-    If kind = 2 Then ws.Range("B2").Value = 42 Else ws.Range("B2").Value = 14
-    InputFill ws.Range("B1:B2")
-    ws.Range("A1:A2").Font.Size = 9
+    ws.Range("A2").Value = "表示開始日"
+    ws.Range("A3").Value = "日数"
+    ws.Range(G_START_CELL).NumberFormatLocal = "yyyy/m/d"
+    If kind = 2 Then ws.Range(G_DAYS_CELL).Value = 42 Else ws.Range(G_DAYS_CELL).Value = 14
+    InputFill ws.Range(G_START_CELL & ":" & G_DAYS_CELL)
+    ws.Range("A2:A3").Font.Size = 9
     ws.Columns(1).ColumnWidth = 16
-    ws.Columns(2).ColumnWidth = 14
+    ws.Columns(2).ColumnWidth = 16
     If kind = 2 Then
         ws.Range(ws.Columns(3), ws.Columns(3 + 92)).ColumnWidth = 7
-        lc = 10
     Else
         ws.Range(ws.Columns(3), ws.Columns(3 + 31 * 24)).ColumnWidth = 2.2
-        lc = 26
     End If
-    ws.Rows("1:2").RowHeight = 16
-    x = ws.Cells(1, 3).Left + 4
-    AddButton ws, x, 90, "ガント更新", "DrawGanttButton"
-    AddButton ws, x + 96, 56, "← 前週", "PrevWeek"
-    AddButton ws, x + 156, 44, "今日", "GoToday"
-    AddButton ws, x + 204, 56, "次週 →", "NextWeek"
+    lc = 3
+    ws.Rows(1).RowHeight = 30
+    ws.Rows("2:3").RowHeight = 16
+    ' ボタンは A〜B 列の幅に収める
+    x = ws.Cells(1, 1).Left + 2
+    ' ボタンが固定部分（A〜B 列）からはみ出さないよう B 列を広げる
+    Do While ws.Cells(1, 3).Left < x + 167 + 52 + 4
+        ws.Columns(2).ColumnWidth = ws.Columns(2).ColumnWidth + 1
+    Loop
+    AddButton ws, x, 66, "ガント更新", "DrawGanttButton"
+    AddButton ws, x + 69, 52, "← 前週", "PrevWeek"
+    AddButton ws, x + 124, 40, "今日", "GoToday"
+    AddButton ws, x + 167, 52, "次週 →", "NextWeek"
     Select Case kind
     Case 0
-        ws.Cells(1, lc).Value = "表示開始日が空欄なら前日から（日数は最大31）。夜・休日を1列に詰めるかは設定シートで切り替え。"
-        ws.Cells(2, lc).Value = "塗り＝処理中（開始〜終了）　灰色＝稼働時間外（夜・休）　赤＝炉の重なり・治具不足　治具は保有数の分だけ行を分け、使っている品番を表示（足りない分は「不足」の行）"
+        ws.Cells(2, lc).Value = "表示開始日が空欄なら前日から（日数は最大31）。夜・休日を1列に詰めるかは設定シートで切り替え。"
+        ws.Cells(3, lc).Value = "塗り＝処理中（開始〜終了）　灰色＝稼働時間外（夜・休）　赤＝炉の重なり・治具不足　治具は保有数の分だけ行を分け、使っている品番を表示（足りない分は「不足」の行）"
     Case 1
-        ws.Cells(1, lc).Value = "表示開始日が空欄なら前日から（日数は最大31）。夜・休日を1列に詰めるかは設定シートで切り替え。"
-        ws.Cells(2, lc).Value = "1行＝1品番。塗り＝処理中（開始〜終了）　灰色＝稼働時間外（夜・休）　赤い縦線＝納期　赤字＝納期遅れ"
+        ws.Cells(2, lc).Value = "表示開始日が空欄なら前日から（日数は最大31）。夜・休日を1列に詰めるかは設定シートで切り替え。"
+        ws.Cells(3, lc).Value = "1行＝1品番。塗り＝処理中（開始〜終了）　灰色＝稼働時間外（夜・休）　赤い縦線＝納期　赤字＝納期遅れ"
     Case Else
-        ws.Cells(1, lc).Value = "1列＝1日。表示開始日が空欄なら今週の月曜から（日数は最大92）。"
-        ws.Cells(2, lc).Value = "炉の行＝その日に処理する品番　品番の行＝その日の処理　赤＝炉の重なり　赤い縦線＝納期　赤字＝納期遅れ"
+        ws.Cells(2, lc).Value = "1列＝1日。表示開始日が空欄なら今週の月曜から（日数は最大92）。"
+        ws.Cells(3, lc).Value = "炉の行＝その日に処理する品番　品番の行＝その日の処理　赤＝炉の重なり　赤い縦線＝納期　赤字＝納期遅れ"
     End Select
-    ws.Range(ws.Cells(1, lc), ws.Cells(2, lc)).Font.Size = 9
-    ws.Range(ws.Cells(1, lc), ws.Cells(2, lc)).Font.Color = RGB(89, 89, 89)
-    FreezeAt ws, 5, 3
+    ws.Range(ws.Cells(2, lc), ws.Cells(3, lc)).Font.Size = 9
+    ws.Range(ws.Cells(2, lc), ws.Cells(3, lc)).Font.Color = RGB(89, 89, 89)
+    FreezeAt ws, G_ROW0, 3
 End Sub
 
 Private Sub AddButton(ByVal ws As Worksheet, ByVal x As Double, ByVal w As Double, ByVal cap As String, ByVal macro As String)
     Dim b As Object
-    Set b = ws.Buttons.Add(x, 2, w, 28)
+    Set b = ws.Buttons.Add(x, 2, w, 26)
     b.Caption = cap
     b.OnAction = macro
+    b.Placement = xlFreeFloating   ' 列幅を変えてもボタンの大きさを変えない
 End Sub
 
 '--- 共通 ---

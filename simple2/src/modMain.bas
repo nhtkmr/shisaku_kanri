@@ -41,7 +41,13 @@ Public Const C_CHECK As Long = 10
 Public Const N_COLS As Long = 10
 
 ' ガントシート
-Private Const G_ROW0 As Long = 5
+' 1行目 = ボタン（A〜B 列は固定なので横にスクロールしても動かない）
+' B2 = 表示開始日、B3 = 日数、4行目 = 日付、5行目 = 時刻、6行目からデータ
+Public Const G_START_CELL As String = "B2"
+Public Const G_DAYS_CELL As String = "B3"
+Public Const G_H1 As Long = 4
+Public Const G_H2 As Long = 5
+Public Const G_ROW0 As Long = 6
 Private Const G_COL0 As Long = 3
 Private Const G_MAXDAYS As Long = 31
 Private Const M_MAXDAYS As Long = 92
@@ -275,7 +281,7 @@ End Function
 '   ガント     : 行 = 炉と治具（1列 = 1時間。設定シート I7=○ なら夜・休日を1列に詰める）
 '   品番ガント : 行 = 品番（同上、納期の赤線つき）
 '   月間       : 1列 = 1日、行 = 炉と品番
-'   どのシートも B1 = 表示開始日（空欄なら既定）、B2 = 日数
+'   どのシートも B2 = 表示開始日（空欄なら既定）、B3 = 日数
 '==========================================================
 Public Sub DrawGantt(Optional ByVal show As Boolean = False)
     Dim cur As String
@@ -299,7 +305,7 @@ EH:
     Notify "エラー：" & Err.Description, vbCritical
 End Sub
 
-'--- 前後移動ボタン（アクティブなガント系シートの B1 を動かす）---
+'--- 前後移動ボタン（アクティブなガント系シートの 表示開始日を動かす）---
 Public Sub PrevWeek()
     ShiftStart -7
 End Sub
@@ -312,7 +318,7 @@ Public Sub GoToday()
     Dim ws As Worksheet
     gSpeed = 0
     Set ws = GanttSheetOrDefault()
-    ws.Range("B1").ClearContents
+    ws.Range(G_START_CELL).ClearContents
     DrawGantt True
 End Sub
 
@@ -320,7 +326,7 @@ Private Sub ShiftStart(ByVal n As Long)
     Dim ws As Worksheet
     gSpeed = 0
     Set ws = GanttSheetOrDefault()
-    ws.Range("B1").Value = StartDate(ws) + n
+    ws.Range(G_START_CELL).Value = StartDate(ws) + n
     DrawGantt True
 End Sub
 
@@ -334,10 +340,10 @@ Private Function GanttSheetOrDefault() As Worksheet
     End If
 End Function
 
-' 表示開始日（B1 が空欄なら、時間ガントは前日、月間は今週の月曜）
+' 表示開始日（表示開始日が空欄なら、時間ガントは前日、月間は今週の月曜）
 Private Function StartDate(ByVal ws As Worksheet) As Date
-    If IsDateV(ws.Range("B1").Value) Then
-        StartDate = CDate(Int(CDbl(CDate(ws.Range("B1").Value))))
+    If IsDateV(ws.Range(G_START_CELL).Value) Then
+        StartDate = CDate(Int(CDbl(CDate(ws.Range(G_START_CELL).Value))))
     ElseIf ws.Name = SH_MONTH Then
         StartDate = Date - Weekday(Date, vbMonday) + 1
     Else
@@ -384,7 +390,7 @@ Private Function DrawSheet(ByVal sheetName As String, ByVal parts As Boolean) As
 
     Set ws = ThisWorkbook.Worksheets(sheetName)
     d0 = StartDate(ws)
-    days = CLng(NzNum(ws.Range("B2").Value, 14))
+    days = CLng(NzNum(ws.Range(G_DAYS_CELL).Value, 14))
     If days < 1 Then days = 1
     If days > G_MAXDAYS Then days = G_MAXDAYS
     compress = (NzStr(ThisWorkbook.Worksheets(SH_SET).Range("I7").Value) <> "×")
@@ -400,7 +406,7 @@ Private Function DrawSheet(ByVal sheetName As String, ByVal parts As Boolean) As
     lastC = G_COL0 + gNCol - 1
 
     SpeedOn
-    ws.Range(ws.Rows(3), ws.Rows(ws.Rows.Count)).Clear
+    ws.Range(ws.Rows(G_H1), ws.Rows(ws.Rows.Count)).Clear
     ws.Range(ws.Columns(G_COL0), ws.Columns(G_COL0 + G_MAXDAYS * 24)).ColumnWidth = 2.2
 
     '--- 見出し（日付・時刻）---
@@ -409,7 +415,7 @@ Private Function DrawSheet(ByVal sheetName As String, ByVal parts As Boolean) As
             a = ColOf(d * 24)
             b = ColOf(MinL(d * 24 + 23, nC - 1))
             isWork = DayHasWork(s0 + d * 24)
-            With ws.Range(ws.Cells(3, a), ws.Cells(3, b))
+            With ws.Range(ws.Cells(G_H1, a), ws.Cells(G_H1, b))
                 .Merge
                 .Value = d0 + d
                 If a = b Then .NumberFormatLocal = "d(aaa)" Else .NumberFormatLocal = "m/d(aaa)"
@@ -421,7 +427,7 @@ Private Function DrawSheet(ByVal sheetName As String, ByVal parts As Boolean) As
         End If
     Next d
     For c = 0 To gNCol - 1
-        With ws.Cells(4, G_COL0 + c)
+        With ws.Cells(G_H2, G_COL0 + c)
             If gCHour(c) >= 0 Then
                 .Value = gCHour(c)
             Else
@@ -437,15 +443,15 @@ Private Function DrawSheet(ByVal sheetName As String, ByVal parts As Boolean) As
             End If
         End With
     Next c
-    With ws.Range(ws.Cells(4, G_COL0), ws.Cells(4, lastC))
+    With ws.Range(ws.Cells(G_H2, G_COL0), ws.Cells(G_H2, lastC))
         .Font.Size = 6
         .HorizontalAlignment = xlCenter
         .ShrinkToFit = True
         .Interior.Color = RGB(242, 242, 242)
     End With
-    If parts Then ws.Cells(3, 1).Value = "品番" Else ws.Cells(3, 1).Value = "炉 / 治具"
-    ws.Cells(4, 1).Value = "（数字＝時）"
-    ws.Cells(4, 1).Font.Size = 8
+    If parts Then ws.Cells(G_H1, 1).Value = "品番" Else ws.Cells(G_H1, 1).Value = "炉 / 治具"
+    ws.Cells(G_H2, 1).Value = "（数字＝時）"
+    ws.Cells(G_H2, 1).Font.Size = 8
 
     '--- 行 ---
     r = G_ROW0
@@ -601,7 +607,7 @@ Private Function DrawSheet(ByVal sheetName As String, ByVal parts As Boolean) As
     '--- 日の区切り・横線 ---
     For d = 0 To days - 1
         If d * 24 < nC Then
-            With ws.Range(ws.Cells(3, ColOf(d * 24)), ws.Cells(lastR, ColOf(d * 24))).Borders(xlEdgeLeft)
+            With ws.Range(ws.Cells(G_H1, ColOf(d * 24)), ws.Cells(lastR, ColOf(d * 24))).Borders(xlEdgeLeft)
                 .LineStyle = xlContinuous
                 .Color = RGB(128, 128, 128)
             End With
@@ -632,7 +638,7 @@ Private Function DrawSheet(ByVal sheetName As String, ByVal parts As Boolean) As
     '--- 現在時刻 ---
     x = Int((CDbl(Now) - CDbl(gBase)) * 24) - s0
     If x >= 0 And x < nC Then
-        With ws.Range(ws.Cells(4, ColOf(x)), ws.Cells(lastR, ColOf(x))).Borders(xlEdgeLeft)
+        With ws.Range(ws.Cells(G_H2, ColOf(x)), ws.Cells(lastR, ColOf(x))).Borders(xlEdgeLeft)
             .LineStyle = xlContinuous
             .Color = RGB(255, 0, 0)
             .Weight = xlMedium
@@ -668,7 +674,7 @@ Private Function DrawMonth() As Boolean
 
     Set ws = ThisWorkbook.Worksheets(SH_MONTH)
     d0 = StartDate(ws)
-    days = CLng(NzNum(ws.Range("B2").Value, 42))
+    days = CLng(NzNum(ws.Range(G_DAYS_CELL).Value, 42))
     If days < 1 Then days = 1
     If days > M_MAXDAYS Then days = M_MAXDAYS
     If Not LoadSettings(d0) Then
@@ -681,30 +687,30 @@ Private Function DrawMonth() As Boolean
     lastC = G_COL0 + days - 1
 
     SpeedOn
-    ws.Range(ws.Rows(3), ws.Rows(ws.Rows.Count)).Clear
+    ws.Range(ws.Rows(G_H1), ws.Rows(ws.Rows.Count)).Clear
     ws.Range(ws.Columns(G_COL0), ws.Columns(G_COL0 + M_MAXDAYS)).ColumnWidth = 7
 
     '--- 見出し ---
     For d = 0 To days - 1
         dd = d0 + d
-        ws.Cells(3, G_COL0 + d).Value = dd
-        ws.Cells(4, G_COL0 + d).Value = Format(dd, "aaa")
+        ws.Cells(G_H1, G_COL0 + d).Value = dd
+        ws.Cells(G_H2, G_COL0 + d).Value = Format(dd, "aaa")
         If Not DayHasWork(s0 + d * 24) Then
-            ws.Range(ws.Cells(3, G_COL0 + d), ws.Cells(4, G_COL0 + d)).Interior.Color = RGB(252, 228, 214)
+            ws.Range(ws.Cells(G_H1, G_COL0 + d), ws.Cells(G_H2, G_COL0 + d)).Interior.Color = RGB(252, 228, 214)
         End If
     Next d
-    With ws.Range(ws.Cells(3, G_COL0), ws.Cells(3, lastC))
+    With ws.Range(ws.Cells(G_H1, G_COL0), ws.Cells(G_H1, lastC))
         .NumberFormatLocal = "m/d"
         .Font.Bold = True
     End With
-    With ws.Range(ws.Cells(3, G_COL0), ws.Cells(4, lastC))
+    With ws.Range(ws.Cells(G_H1, G_COL0), ws.Cells(G_H2, lastC))
         .HorizontalAlignment = xlCenter
         .Font.Size = 9
     End With
-    ws.Range(ws.Cells(4, G_COL0), ws.Cells(4, lastC)).Interior.Color = RGB(242, 242, 242)
-    ws.Cells(3, 1).Value = "炉 / 品番"
-    ws.Cells(4, 1).Value = "（1列＝1日）"
-    ws.Cells(4, 1).Font.Size = 8
+    ws.Range(ws.Cells(G_H2, G_COL0), ws.Cells(G_H2, lastC)).Interior.Color = RGB(242, 242, 242)
+    ws.Cells(G_H1, 1).Value = "炉 / 品番"
+    ws.Cells(G_H2, 1).Value = "（1列＝1日）"
+    ws.Cells(G_H2, 1).Font.Size = 8
 
     '--- 行 ---
     r = G_ROW0
@@ -813,7 +819,7 @@ Private Function DrawMonth() As Boolean
     '--- 週の区切り（月曜）・横線 ---
     For d = 0 To days - 1
         If Weekday(d0 + d, vbMonday) = 1 Then
-            With ws.Range(ws.Cells(3, G_COL0 + d), ws.Cells(lastR, G_COL0 + d)).Borders(xlEdgeLeft)
+            With ws.Range(ws.Cells(G_H1, G_COL0 + d), ws.Cells(lastR, G_COL0 + d)).Borders(xlEdgeLeft)
                 .LineStyle = xlContinuous
                 .Weight = xlMedium
                 .Color = RGB(128, 128, 128)
@@ -847,7 +853,7 @@ Private Function DrawMonth() As Boolean
     '--- 今日 ---
     d = CLng(Date) - CLng(CDbl(d0))
     If d >= 0 And d < days Then
-        With ws.Range(ws.Cells(3, G_COL0 + d), ws.Cells(lastR, G_COL0 + d))
+        With ws.Range(ws.Cells(G_H1, G_COL0 + d), ws.Cells(lastR, G_COL0 + d))
             .Borders(xlEdgeLeft).Color = RGB(255, 0, 0)
             .Borders(xlEdgeLeft).Weight = xlMedium
             .Borders(xlEdgeRight).Color = RGB(255, 0, 0)
@@ -995,7 +1001,7 @@ End Function
 '==========================================================
 ' カレンダー入力（日付のセルをダブルクリック）
 '   各シートの Worksheet_BeforeDoubleClick から呼ぶ（build.ps1 が入れる）
-'   対象：予約の納期・開始（開始は時刻も）、設定の休日一覧、ガント系の B1
+'   対象：予約の納期・開始（開始は時刻も）、設定の休日一覧、ガント系の表示開始日
 '   戻り値 True = 処理した（通常のセル編集はしない）
 '==========================================================
 Public Function OnDateDoubleClick(ByVal ws As Worksheet, ByVal Target As Range) As Boolean
@@ -1017,7 +1023,7 @@ Public Function OnDateDoubleClick(ByVal ws As Worksheet, ByVal Target As Range) 
         If c.Column <> 11 Or c.Row < S_ROW0 Or c.Row >= S_ROW0 + S_HOLROWS Then Exit Function
         kind = 3
     Case SH_GANTT, SH_PGANTT, SH_MONTH
-        If c.Address <> "$B$1" Then Exit Function
+        If c.Address(False, False) <> G_START_CELL Then Exit Function
         kind = 4
     Case Else
         Exit Function
