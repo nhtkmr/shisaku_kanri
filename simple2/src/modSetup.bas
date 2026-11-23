@@ -25,6 +25,7 @@ Public Sub SetupSimple(ByVal path As String)
     SetupSettings wb.Worksheets(SH_SET)
     wb.Names.Add Name:="炉一覧", RefersTo:="=OFFSET('" & SH_SET & "'!$A$4,0,0,MAX(1,COUNTA('" & SH_SET & "'!$A$4:$A$43)),1)"
     wb.Names.Add Name:="治具一覧", RefersTo:="=OFFSET('" & SH_SET & "'!$E$4,0,0,MAX(1,COUNTA('" & SH_SET & "'!$E$4:$E$43)),1)"
+    ListValidation wb.Worksheets(SH_SET).Range("M4:M43"), "=炉一覧"
     SetupReserve wb.Worksheets(SH_RSV)
     SetupGantt wb.Worksheets(SH_GANTT), 0
     SetupGantt wb.Worksheets(SH_PGANTT), 1
@@ -37,14 +38,15 @@ End Sub
 
 '--- 設定 ---
 Private Sub SetupSettings(ByVal ws As Worksheet)
-    Dim y As Long, i As Long, hol As Variant
-    Title ws, "設定（炉・治具・稼働時間・休日）", _
-        "ここに登録した炉と治具が、予約シートのプルダウンに出ます。炉が使えない期間は使用可否を×にしてください。色の列はセルを塗りつぶすと、その色で予定表に描きます（塗りなし＝自動）。"
+    Dim y As Long, i As Long, hol As Variant, d As Date
+    Title ws, "設定（炉・治具・稼働時間・休日・炉の停止期間）", _
+        "ここに登録した炉と治具が、予約シートのプルダウンに出ます。ずっと使えない炉は使用可否を×に、点検などで一時的に止めるときは右の「炉の停止期間」に時間単位で入れてください。色の列はセルを塗りつぶすと、その色で予定表に描きます（塗りなし＝自動）。"
 
     HeadCells ws.Range("A3:D3"), Array("炉名", "使用可否", "メモ", "色")
     HeadCells ws.Range("E3:G3"), Array("治具名", "保有数", "色")
     HeadCells ws.Range("H3:I3"), Array("項目", "値")
     HeadCells ws.Range("K3"), Array("休日一覧")
+    HeadCells ws.Range("M3:Q3"), Array("停止する炉", "停止開始", "停止終了", "理由", "確認")
     ws.Columns("A").ColumnWidth = 16
     ws.Columns("B").ColumnWidth = 8
     ws.Columns("C").ColumnWidth = 14
@@ -56,6 +58,12 @@ Private Sub SetupSettings(ByVal ws As Worksheet)
     ws.Columns("I").ColumnWidth = 8
     ws.Columns("J").ColumnWidth = 2
     ws.Columns("K").ColumnWidth = 14
+    ws.Columns("L").ColumnWidth = 2
+    ws.Columns("M").ColumnWidth = 14
+    ws.Columns("N").ColumnWidth = 15
+    ws.Columns("O").ColumnWidth = 15
+    ws.Columns("P").ColumnWidth = 14
+    ws.Columns("Q").ColumnWidth = 18
 
     PutRow ws, 4, 1, Array("真空炉1号", "○", "〜1200℃")
     PutRow ws, 5, 1, Array("雰囲気炉(N2)", "○", "〜1000℃")
@@ -96,10 +104,19 @@ Private Sub SetupSettings(ByVal ws As Worksheet)
     Next i
     ws.Range("K4:K203").NumberFormatLocal = "yyyy/m/d(aaa)"
 
+    ' 炉の停止期間（サンプル：3営業日目の 8:00〜17:00 に真空炉1号を点検）
+    ws.Range("N4:O43").NumberFormatLocal = "m/d(aaa) h:mm"
+    d = NextWorkday(NextWorkday(NextWorkday(Date)))
+    PutRow ws, 4, ST_COL0, Array("真空炉1号", d + TimeSerial(8, 0, 0), d + TimeSerial(17, 0, 0), "定期点検")
+    ws.Range("M45").Value = "※ 停止期間にかかる予約はチェックで「炉停止中」。開始・終了はダブルクリックでカレンダー（時刻は0〜23時）。"
+    ws.Range("M45").Font.Size = 9
+    ws.Range("M45").Font.Color = RGB(89, 89, 89)
+
     InputFill ws.Range("A4:C43")
     InputFill ws.Range("E4:F43")
     InputFill ws.Range("I4:I7")
     InputFill ws.Range("K4:K203")
+    InputFill ws.Range("M4:P43")
     ListValidation ws.Range("B4:B43"), "○,×"
     ListValidation ws.Range("I6:I7"), "○,×"
     With ws.Range("F4:F43").Validation
@@ -235,13 +252,13 @@ Private Sub SetupGantt(ByVal ws As Worksheet, ByVal kind As Long)
     Select Case kind
     Case 0
         ws.Cells(2, lc).Value = "表示開始日が空欄なら前日から（日数は最大31）。夜・休日を1列に詰めるかは設定シートで切り替え。"
-        ws.Cells(3, lc).Value = "塗り＝処理中（開始〜終了）　灰色＝稼働時間外（夜・休）　■炉・■治具 の見出しの下がそれぞれの行　赤＝炉の重なり・治具不足　治具は保有数の分だけ行を分け、使っている品番を表示（足りない分は「不足」の行）"
+        ws.Cells(3, lc).Value = "塗り＝処理中（開始〜終了）　灰色＝稼働時間外（夜・休）　■炉・■治具 の見出しの下がそれぞれの行　斜線＝炉の停止期間　赤＝炉の重なり・停止中の予約・治具不足　治具は保有数の分だけ行を分け、使っている品番を表示（足りない分は「不足」の行）"
     Case 1
         ws.Cells(2, lc).Value = "表示開始日が空欄なら前日から（日数は最大31）。夜・休日を1列に詰めるかは設定シートで切り替え。"
         ws.Cells(3, lc).Value = "1行＝1品番。帯に [炉] と [治具] を表示。塗り＝処理中（開始〜終了）　灰色＝稼働時間外（夜・休）　赤い縦線＝納期　赤字＝納期遅れ"
     Case Else
         ws.Cells(2, lc).Value = "1列＝1日。表示開始日が空欄なら今週の月曜から（日数は最大92）。"
-        ws.Cells(3, lc).Value = "■炉 の行＝その日に処理する品番　■品番 の行＝その日の処理　赤＝炉の重なり　赤い縦線＝納期　赤字＝納期遅れ"
+        ws.Cells(3, lc).Value = "■炉 の行＝その日に処理する品番　■品番 の行＝その日の処理　斜線＋停止＝炉の停止期間　赤＝炉の重なり・停止中の予約　赤い縦線＝納期　赤字＝納期遅れ"
     End Select
     ws.Range(ws.Cells(2, lc), ws.Cells(3, lc)).Font.Size = 9
     ws.Range(ws.Cells(2, lc), ws.Cells(3, lc)).Font.Color = RGB(89, 89, 89)

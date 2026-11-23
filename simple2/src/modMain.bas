@@ -24,6 +24,9 @@ Public Const SH_MONTH As String = "月間"
 Public Const S_ROW0 As Long = 4
 Public Const S_ROWS As Long = 40
 Public Const S_HOLROWS As Long = 200
+' 炉の停止期間（設定シート M〜P 列 = 炉・停止開始・停止終了・理由、Q 列 = 確認）
+Public Const ST_COL0 As Long = 13
+Public Const ST_ROWS As Long = 40
 
 ' 予約シート（3行目が見出し、4行目からデータ）
 Public Const R_HDR As Long = 3
@@ -80,6 +83,12 @@ Private gNJ As Long
 Private gJName() As String
 Private gJStock() As Long
 Private gJColor() As Long     ' 治具の色（設定シート G 列の塗り。-1 = 未設定）
+Private gNSt As Long          ' 炉の停止期間の数（正しく入っている行だけ）
+Private gStF() As Long        ' 停止する炉の番号
+Private gStS() As Double      ' 停止開始
+Private gStE() As Double      ' 停止終了
+Private gStWhy() As String    ' 理由
+Private gStMsg() As String    ' 設定シートの停止期間の各行の確認（1..ST_ROWS）
 
 Private gN As Long            ' 予約の行数
 Private gV As Variant         ' 予約シートの値 (1..gN, 1..N_COLS)
@@ -185,6 +194,16 @@ Public Function CheckAll(Optional ByVal silent As Boolean = True) As Long
             If gJ(i) = -1 Then AddMsg msg, "治具が未登録"
             If gF(i) > 0 Then
                 If Not gFOK(gF(i)) Then AddMsg msg, "炉が使用不可"
+                ' 炉の停止期間と重なっていないか
+                If gS(i) >= 0 Then
+                    For k = 1 To gNSt
+                        If gStF(k) = gF(i) Then
+                            If gSd(i) < gStE(k) - EPS And gStS(k) < gEd(i) - EPS Then
+                                If gStWhy(k) = "" Then AddMsg msg, "炉停止中" Else AddMsg msg, "炉停止中(" & gStWhy(k) & ")"
+                            End If
+                        End If
+                    Next k
+                End If
             End If
 
             If gS(i) < 0 Then
@@ -265,6 +284,19 @@ Public Function CheckAll(Optional ByVal silent As Boolean = True) As Long
         End With
         If msg <> "" Then nIssue = nIssue + 1
     Next i
+
+    ' 設定シートの停止期間の確認列
+    With ThisWorkbook.Worksheets(SH_SET)
+        For k = 1 To ST_ROWS
+            .Cells(S_ROW0 + k - 1, ST_COL0 + 4).Value = gStMsg(k)
+            If gStMsg(k) = "" Then
+                .Cells(S_ROW0 + k - 1, ST_COL0 + 4).Interior.Pattern = xlNone
+            Else
+                .Cells(S_ROW0 + k - 1, ST_COL0 + 4).Interior.Color = RGB(255, 199, 206)
+                .Cells(S_ROW0 + k - 1, ST_COL0 + 4).Font.Color = RGB(156, 0, 6)
+            End If
+        Next k
+    End With
 
     SpeedOff
     CheckAll = nIssue
@@ -679,6 +711,21 @@ Private Function DrawSheet(ByVal sheetName As String, ByVal parts As Boolean) As
             End If
         Next f
 
+        '--- 炉の停止期間（斜線＋「停止」）---
+        For k = 1 To gNSt
+            a = MaxL(SlotFloor(gStS(k)), s0) - s0
+            b = MinL(SlotCeil(gStE(k)), s0 + nC) - s0 - 1
+            If a <= b Then
+                With ws.Range(ws.Cells(fRow(gStF(k)), ColOf(a)), ws.Cells(fRow(gStF(k)), ColOf(b))).Interior
+                    .Color = RGB(217, 217, 217)
+                    .Pattern = xlPatternLightUp
+                    .PatternColor = RGB(128, 128, 128)
+                End With
+                If gStWhy(k) = "" Then lbl = "停止" Else lbl = "停止：" & gStWhy(k)
+                ws.Cells(fRow(gStF(k)), ColOf(a)).Value = lbl
+            End If
+        Next k
+
         '--- 炉の行：予約 ---
         For i = 1 To gN
             If gS(i) >= 0 And gF(i) > 0 Then
@@ -706,6 +753,27 @@ Private Function DrawSheet(ByVal sheetName As String, ByVal parts As Boolean) As
                         End If
                     End If
                 Next q
+            End If
+        Next i
+
+        '--- 停止期間に入っている予約（赤、「停止中!」）---
+        For i = 1 To gN
+            If gS(i) >= 0 And gF(i) > 0 Then
+                For k = 1 To gNSt
+                    If gStF(k) = gF(i) And gSd(i) < gStE(k) - EPS And gStS(k) < gEd(i) - EPS Then
+                        a = MaxL(SlotFloor(MaxD(gSd(i), gStS(k))), s0) - s0
+                        b = MinL(SlotCeil(MinD(gEd(i), gStE(k))), s0 + nC) - s0 - 1
+                        If a <= b Then
+                            With ws.Range(ws.Cells(fRow(gF(i)), ColOf(a)), ws.Cells(fRow(gF(i)), ColOf(b)))
+                                .Interior.Pattern = xlSolid
+                                .Interior.Color = RGB(255, 0, 0)
+                                .Font.Color = RGB(255, 255, 255)
+                                .Font.Bold = True
+                            End With
+                            ws.Cells(fRow(gF(i)), ColOf(a)).Value = "停止中!"
+                        End If
+                    End If
+                Next k
             End If
         Next i
 
@@ -906,6 +974,21 @@ Private Function DrawMonth() As Boolean
     SectionHead ws, G_ROW0, lastC, "■ 炉（" & gNF & "台）", CLR_F_HEAD
     SectionHead ws, secP, lastC, "■ 品番（" & pRow.Count & "）", CLR_P_HEAD
 
+    '--- 炉の停止期間（その日に少しでもかかれば斜線＋「停止」。予約があればその上に描く）---
+    For k = 1 To gNSt
+        For d = 0 To days - 1
+            ds = s0 + d * 24
+            If SlotFloor(gStS(k)) < ds + 24 And SlotCeil(gStE(k)) > ds Then
+                With ws.Cells(fr0 + gStF(k) - 1, G_COL0 + d)
+                    .Interior.Color = RGB(217, 217, 217)
+                    .Interior.Pattern = xlPatternLightUp
+                    .Interior.PatternColor = RGB(128, 128, 128)
+                    .Value = "停止"
+                End With
+            End If
+        Next d
+    Next k
+
     ReDim hit(1 To MaxL(gN, 1))
     For d = 0 To days - 1
         ds = s0 + d * 24
@@ -934,6 +1017,12 @@ Private Function DrawMonth() As Boolean
                 For a = 1 To nh - 1
                     For b = a + 1 To nh
                         If Overlap(hit(a), hit(b)) Then clash = True
+                    Next b
+                Next a
+                ' 停止期間に入っている予約があれば赤
+                For a = 1 To nh
+                    For b = 1 To gNSt
+                        If gStF(b) = f And gSd(hit(a)) < gStE(b) - EPS And gStS(b) < gEd(hit(a)) - EPS Then clash = True
                     Next b
                 Next a
                 With ws.Cells(fr0 + f - 1, c)
@@ -1178,8 +1267,13 @@ Public Function OnDateDoubleClick(ByVal ws As Worksheet, ByVal Target As Range) 
             Exit Function
         End If
     Case SH_SET
-        If c.Column <> 11 Or c.Row < S_ROW0 Or c.Row >= S_ROW0 + S_HOLROWS Then Exit Function
-        kind = 3
+        If c.Column = 11 And c.Row >= S_ROW0 And c.Row < S_ROW0 + S_HOLROWS Then
+            kind = 3
+        ElseIf (c.Column = ST_COL0 + 1 Or c.Column = ST_COL0 + 2) And c.Row >= S_ROW0 And c.Row < S_ROW0 + ST_ROWS Then
+            kind = 5           ' 停止開始・停止終了（時刻つき、0〜23時）
+        Else
+            Exit Function
+        End If
     Case SH_GANTT, SH_PGANTT, SH_MONTH
         If c.Address(False, False) <> G_START_CELL Then Exit Function
         kind = 4
@@ -1188,14 +1282,14 @@ Public Function OnDateDoubleClick(ByVal ws As Worksheet, ByVal Target As Range) 
     End Select
     OnDateDoubleClick = True
 
-    st = PickDate(c.Value, (kind = 2), v)
+    st = PickDate(c.Value, (kind = 2 Or kind = 5), v, (kind = 5))
     If st = 0 Then Exit Function
     If st = 1 Then SetCell c, v Else SetCell c, Empty
 
     gSpeed = 0
     Select Case kind
-    Case 1, 2
-        ' 納期・開始を変えたら［チェック］と同じ（チェック列・ガントを更新）
+    Case 1, 2, 5
+        ' 納期・開始・停止期間を変えたら［チェック］と同じ（チェック列・予定表を更新）
         n = CheckAll()
         If n >= 0 Then DrawGantt False
     Case 4
@@ -1204,14 +1298,16 @@ Public Function OnDateDoubleClick(ByVal ws As Worksheet, ByVal Target As Range) 
 End Function
 
 ' カレンダーを出す。戻り値 0 = キャンセル / 1 = 選んだ（result に日付） / 2 = クリア
-Private Function PickDate(ByVal cur As Variant, ByVal withTime As Boolean, ByRef result As Variant) As Long
+'   allHours = True なら時刻は 0〜23 時から選ぶ（停止期間用）。False なら始業〜終業
+Private Function PickDate(ByVal cur As Variant, ByVal withTime As Boolean, ByRef result As Variant, _
+                          Optional ByVal allHours As Boolean = False) As Long
     Dim f As Object, ws As Worksheet, hol As Object, v As Variant, i As Long, hs As Long, he As Long
 
     Set ws = ThisWorkbook.Worksheets(SH_SET)
     hs = HourOf(ws.Range("I4").Value, 8)
     he = HourOf(ws.Range("I5").Value, 17)
     If he > 24 Then he = 24
-    If hs < 0 Or he <= hs Then
+    If hs < 0 Or he <= hs Or allHours Then
         hs = 0
         he = 24
     End If
@@ -1279,6 +1375,35 @@ Private Function LoadSettings(Optional ByVal extra As Variant) As Boolean
                 gJColor(gNJ) = CellFill(ws.Cells(S_ROW0 + i - 1, 7))
                 jIdx(nm) = gNJ
             End If
+        End If
+    Next i
+
+    '--- 炉の停止期間 ---
+    v = ws.Range(ws.Cells(S_ROW0, ST_COL0), ws.Cells(S_ROW0 + ST_ROWS - 1, ST_COL0 + 3)).Value
+    gNSt = 0
+    ReDim gStF(1 To ST_ROWS)
+    ReDim gStS(1 To ST_ROWS)
+    ReDim gStE(1 To ST_ROWS)
+    ReDim gStWhy(1 To ST_ROWS)
+    ReDim gStMsg(1 To ST_ROWS)
+    For i = 1 To ST_ROWS
+        nm = NzStr(v(i, 1))
+        If nm = "" And NzStr(v(i, 2)) = "" And NzStr(v(i, 3)) = "" Then
+            ' 空の行
+        ElseIf nm = "" Then
+            gStMsg(i) = "炉が空欄"
+        ElseIf Not fIdx.Exists(nm) Then
+            gStMsg(i) = "炉が未登録"
+        ElseIf Not IsDateV(v(i, 2)) Or Not IsDateV(v(i, 3)) Then
+            gStMsg(i) = "開始・終了を日時で"
+        ElseIf CDbl(CDate(v(i, 3))) <= CDbl(CDate(v(i, 2))) Then
+            gStMsg(i) = "終了が開始より前"
+        Else
+            gNSt = gNSt + 1
+            gStF(gNSt) = fIdx(nm)
+            gStS(gNSt) = CDbl(CDate(v(i, 2)))
+            gStE(gNSt) = CDbl(CDate(v(i, 3)))
+            gStWhy(gNSt) = NzStr(v(i, 4))
         End If
     Next i
 
