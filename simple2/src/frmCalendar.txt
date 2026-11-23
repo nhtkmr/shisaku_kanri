@@ -1,0 +1,266 @@
+Option Explicit
+'==========================================================
+' カレンダー（build.ps1 が UserForm「frmCalendar」を作り、このコードを入れる）
+'   ボタンなどはコードで並べる（.frx を持たないため）
+'   使い方は modMain の PickDate を参照
+'==========================================================
+
+' Object 経由で Public 変数を触るとエラー 40036 になるので、受け渡しはすべてメソッドで行う
+Private Cur As Variant          ' 今の値（空なら Empty）
+Private WithTime As Boolean     ' 時刻も選ぶか
+Private HourFrom As Long        ' 時刻の候補（始業）
+Private HourTo As Long          ' 時刻の候補（終業。これは含まない）
+Private Hol As Object           ' 休日（キー = 日付の数値）
+Private State As Long           ' 0 = キャンセル / 1 = 日付を選んだ / 2 = クリア
+Private Result As Variant
+
+Private Const M As Single = 6      ' 余白
+Private Const CW As Single = 30    ' 日付ボタンの幅
+Private Const CH As Single = 22    ' 日付ボタンの高さ
+
+Private mDays(1 To 42) As clsCalDay
+Private mMonth As Date             ' 表示している月の1日
+Private mFirst As Date             ' 表の左上の日
+Private mSel As Long               ' 今の値の日（なければ 0）
+
+Private WithEvents btnPrev As MSForms.CommandButton
+Private WithEvents btnNext As MSForms.CommandButton
+Private WithEvents btnToday As MSForms.CommandButton
+Private WithEvents btnClear As MSForms.CommandButton
+Private WithEvents btnCancel As MSForms.CommandButton
+Private lblMonth As MSForms.Label
+Private cboHour As MSForms.ComboBox
+
+' 値を受け取って画面を作る
+Public Sub Setup(ByVal curValue As Variant, ByVal pickTime As Boolean, ByVal hFrom As Long, _
+                 ByVal hTo As Long, ByVal holidays As Object)
+    If IsDate(curValue) Then Cur = CDate(curValue) Else Cur = Empty
+    WithTime = pickTime
+    HourFrom = hFrom
+    HourTo = hTo
+    Set Hol = holidays
+    Build
+End Sub
+
+Public Function GetState() As Long
+    GetState = State
+End Function
+
+Public Function GetResult() As Variant
+    GetResult = Result
+End Function
+
+Private Sub Build()
+    Dim i As Long, y As Single, w As Single, lb As MSForms.Label, wd As Variant, h As Long
+    Dim fw As Single, fh As Single
+
+    w = 7 * CW
+    If WithTime Then Me.Caption = "開始日時を選ぶ" Else Me.Caption = "日付を選ぶ"
+
+    '--- 月の切り替え ---
+    Set btnPrev = AddButton(ChrW(&H25C0), M, M, 28, 22)
+    Set btnNext = AddButton(ChrW(&H25B6), M + w - 28, M, 28, 22)
+    Set lblMonth = Me.Controls.Add("Forms.Label.1")
+    With lblMonth
+        .Left = M + 32
+        .Top = M + 4
+        .Width = w - 64
+        .Height = 18
+        .TextAlign = 2
+        .Font.Size = 11
+        .Font.Bold = True
+    End With
+
+    '--- 曜日 ---
+    wd = Array("月", "火", "水", "木", "金", "土", "日")
+    For i = 0 To 6
+        Set lb = Me.Controls.Add("Forms.Label.1")
+        With lb
+            .Caption = wd(i)
+            .Left = M + i * CW
+            .Top = M + 28
+            .Width = CW
+            .Height = 14
+            .TextAlign = 2
+            .Font.Size = 9
+            If i = 5 Then .ForeColor = RGB(0, 70, 190)
+            If i = 6 Then .ForeColor = RGB(200, 0, 0)
+        End With
+    Next i
+
+    '--- 日付（6週 × 7日）---
+    For i = 1 To 42
+        Set mDays(i) = New clsCalDay
+        Set mDays(i).Btn = AddButton("", M + ((i - 1) Mod 7) * CW, M + 44 + ((i - 1) \ 7) * CH, CW, CH)
+        Set mDays(i).Owner = Me
+        mDays(i).Idx = i
+    Next i
+    y = M + 44 + 6 * CH + 6
+
+    '--- 時刻 ---
+    If WithTime Then
+        Set lb = Me.Controls.Add("Forms.Label.1")
+        With lb
+            .Caption = "時刻"
+            .Left = M
+            .Top = y + 4
+            .Width = 30
+            .Height = 14
+            .Font.Size = 9
+        End With
+        Set cboHour = Me.Controls.Add("Forms.ComboBox.1")
+        With cboHour
+            .Left = M + 34
+            .Top = y
+            .Width = 64
+            .Height = 20
+            .Style = 2            ' リストから選ぶだけ
+            .Font.Size = 10
+            For h = HourFrom To HourTo - 1
+                .AddItem h & ":00"
+            Next h
+            .ListIndex = 0
+            If IsDate(Cur) Then
+                h = Hour(Cur)
+                If h >= HourFrom And h < HourTo Then .ListIndex = h - HourFrom
+            End If
+        End With
+        y = y + 26
+    End If
+
+    '--- 下のボタン ---
+    Set btnToday = AddButton("今日", M, y, 48, 22)
+    Set btnClear = AddButton("クリア", M + w - 112, y, 50, 22)
+    Set btnCancel = AddButton("キャンセル", M + w - 58, y, 58, 22)
+    y = y + 22 + M
+
+    '--- フォームの大きさ（枠の分を足す）---
+    fw = Me.Width - Me.InsideWidth
+    fh = Me.Height - Me.InsideHeight
+    Me.Width = M * 2 + w + fw
+    Me.Height = y + fh
+
+    '--- 最初に出す月 ---
+    If IsDate(Cur) Then
+        mSel = CLng(Int(CDbl(CDate(Cur))))
+        mMonth = DateSerial(Year(Cur), Month(Cur), 1)
+    Else
+        mSel = 0
+        mMonth = DateSerial(Year(Date), Month(Date), 1)
+    End If
+    State = 0
+    Render
+End Sub
+
+' フォームと日付ボタンの相互参照を切る（閉じたあとに呼ぶ）
+Public Sub Cleanup()
+    Dim i As Long
+    For i = 1 To 42
+        If Not mDays(i) Is Nothing Then
+            Set mDays(i).Owner = Nothing
+            Set mDays(i).Btn = Nothing
+            Set mDays(i) = Nothing
+        End If
+    Next i
+End Sub
+
+' 日付ボタンが押された
+Public Sub DayClicked(ByVal idx As Long)
+    Dim d As Date
+    d = mFirst + idx - 1
+    If WithTime Then d = d + TimeSerial(HourFrom + MaxZero(cboHour.ListIndex), 0, 0)
+    Result = d
+    State = 1
+    Me.Hide
+End Sub
+
+Private Sub Render()
+    Dim i As Long, d As Date, n As Long
+    lblMonth.Caption = Format(mMonth, "yyyy年m月")
+    mFirst = mMonth - (Weekday(mMonth, vbMonday) - 1)
+    For i = 1 To 42
+        d = mFirst + i - 1
+        n = CLng(d)
+        With mDays(i).Btn
+            .Caption = CStr(Day(d))
+            .Font.Bold = (n = CLng(Date))
+            ' 文字色：前後の月は薄く、日曜・休日は赤、土曜は青
+            If Month(d) <> Month(mMonth) Then
+                .ForeColor = RGB(170, 170, 170)
+            ElseIf Weekday(d, vbMonday) = 7 Or IsHoliday(n) Then
+                .ForeColor = RGB(200, 0, 0)
+            ElseIf Weekday(d, vbMonday) = 6 Then
+                .ForeColor = RGB(0, 70, 190)
+            Else
+                .ForeColor = RGB(0, 0, 0)
+            End If
+            ' 背景：今の値は黄色、今日は水色
+            If n = mSel Then
+                .BackColor = RGB(255, 217, 102)
+            ElseIf n = CLng(Date) Then
+                .BackColor = RGB(189, 215, 238)
+            Else
+                .BackColor = &H8000000F
+            End If
+        End With
+    Next i
+End Sub
+
+Private Function IsHoliday(ByVal n As Long) As Boolean
+    If Hol Is Nothing Then Exit Function
+    IsHoliday = Hol.Exists(n)
+End Function
+
+Private Function MaxZero(ByVal x As Long) As Long
+    If x > 0 Then MaxZero = x
+End Function
+
+Private Function AddButton(ByVal cap As String, ByVal x As Single, ByVal y As Single, _
+                           ByVal w As Single, ByVal h As Single) As MSForms.CommandButton
+    Dim b As MSForms.CommandButton
+    Set b = Me.Controls.Add("Forms.CommandButton.1")
+    With b
+        .Caption = cap
+        .Left = x
+        .Top = y
+        .Width = w
+        .Height = h
+        .Font.Size = 9
+        .TakeFocusOnClick = False
+    End With
+    Set AddButton = b
+End Function
+
+Private Sub btnPrev_Click()
+    mMonth = DateSerial(Year(mMonth), Month(mMonth) - 1, 1)
+    Render
+End Sub
+
+Private Sub btnNext_Click()
+    mMonth = DateSerial(Year(mMonth), Month(mMonth) + 1, 1)
+    Render
+End Sub
+
+Private Sub btnToday_Click()
+    mMonth = DateSerial(Year(Date), Month(Date), 1)
+    Render
+End Sub
+
+Private Sub btnClear_Click()
+    State = 2
+    Me.Hide
+End Sub
+
+Private Sub btnCancel_Click()
+    State = 0
+    Me.Hide
+End Sub
+
+' ×で閉じたときもキャンセル扱い（フォームは消さずに隠す）
+Private Sub UserForm_QueryClose(Cancel As Integer, CloseMode As Integer)
+    If CloseMode = 0 Then
+        Cancel = True
+        State = 0
+        Me.Hide
+    End If
+End Sub
