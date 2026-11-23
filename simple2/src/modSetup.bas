@@ -114,8 +114,8 @@ Private Sub SetupReserve(ByVal ws As Worksheet)
     Dim hdr As Variant, w As Variant, i As Long, d0 As Date, d1 As Date, r As Long, last As Long, b As Object
 
     Title ws, "予約（1行＝熱処理1回）", _
-        "黄色を入力（開始も手で入れる）。終了は 開始＋処理時間 で自動。入れたら［チェック］で炉・治具の重なりなどをチェック列に出します。納期・開始はダブルクリックでカレンダー。"
-    hdr = Array("No", "品番", "処理", "炉", "治具", "処理時間(h)", "納期", "開始", "終了", "チェック")
+        "黄色を入力（開始も手で入れる）。終了は 開始＋処理時間 で自動（手では変えられません）。入れたら［チェック］で炉・治具の重なりなどをチェック列に出します。納期・開始はダブルクリックでカレンダー。"
+    hdr = Array("No", "品番", "処理", "炉", "治具", "処理時間(h)", "納期", "開始", "終了(自動)", "チェック")
     w = Array(5, 10, 11, 14, 13, 8, 11, 14, 14, 40)
     For i = 0 To UBound(hdr)
         ws.Cells(R_HDR, i + 1).Value = hdr(i)
@@ -135,10 +135,11 @@ Private Sub SetupReserve(ByVal ws As Worksheet)
     ' No は自動
     ws.Range(ws.Cells(R_ROW0, C_NO), ws.Cells(last, C_NO)).Formula = "=IF(B" & R_ROW0 & "="""","""",ROW()-" & (R_ROW0 - 1) & ")"
     ws.Range(ws.Cells(R_ROW0, C_NO), ws.Cells(last, C_NO)).HorizontalAlignment = xlCenter
-    ' 終了 = 開始 + 処理時間
-    ws.Range(ws.Cells(R_ROW0, C_END), ws.Cells(last, C_END)).Formula = _
-        "=IF(OR(H" & R_ROW0 & "="""",F" & R_ROW0 & "=""""),"""",IFERROR(H" & R_ROW0 & "+F" & R_ROW0 & "/24,""""))"
-    ws.Range(ws.Cells(R_ROW0, C_END), ws.Cells(last, C_END)).Font.Color = RGB(0, 70, 170)
+    ' 終了 = 開始 + 処理時間（マクロが入れる。手で変えても戻る）。入力欄でないことが分かるよう灰色に
+    With ws.Range(ws.Cells(R_ROW0, C_END), ws.Cells(last, C_END))
+        .Font.Color = RGB(0, 70, 170)
+        .Interior.Color = RGB(242, 242, 242)
+    End With
     InputFill ws.Range(ws.Cells(R_ROW0, C_PART), ws.Cells(last, C_START))
     ws.Range(ws.Cells(R_ROW0, C_DUE), ws.Cells(last, C_DUE)).NumberFormatLocal = "m/d(aaa)"
     ws.Range(ws.Cells(R_ROW0, C_START), ws.Cells(last, C_END)).NumberFormatLocal = "m/d(aaa) h:mm"

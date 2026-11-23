@@ -6,7 +6,7 @@ Option Explicit
 '   予約シート : 予約と開始を手で入力 →［チェック］
 '   ガント     : ［ガント更新］
 '
-'   終了 = 開始 + 処理時間（予約シートの数式）
+'   終了 = 開始 + 処理時間（マクロが値で入れる。終了を手で書き換えても計算し直して戻す）
 '   炉と治具は 開始〜終了 の間ふさがる。重なったらチェック列にエラーを出すだけ
 '   （自動で並べることはしない）
 '
@@ -242,7 +242,8 @@ Public Function CheckAll(Optional ByVal silent As Boolean = True) As Long
             End If
         End If
 
-        ' チェック列（終了列は数式なので触らない）
+        ' 終了（念のためここでも入れ直す）・チェック列
+        ws.Cells(r, C_END).Value = EndValue(ws.Cells(r, C_START).Value, ws.Cells(r, C_HOURS).Value)
         ws.Cells(r, C_CHECK).Value = msg
         With ws.Cells(r, C_CHECK)
             If msg = "" Then
@@ -339,16 +340,66 @@ End Sub
 
 '==========================================================
 ' セルを手で書き換えたとき（各シートの Worksheet_Change から呼ぶ。build.ps1 が入れる）
-'   ガント系の 表示開始日・日数 を書き換えたら、すぐ描き直す
+'   予約シート : 処理時間・開始・終了 が変わったら、その行の終了を計算し直す
+'                （終了を手で書き換えても、すぐ 開始＋処理時間 に戻る）
+'   ガント系   : 表示開始日・日数 を書き換えたら、すぐ描き直す
 '==========================================================
 Public Sub OnSheetChange(ByVal ws As Worksheet, ByVal Target As Range)
+    Dim hit As Range, ar As Range, r1 As Long, r2 As Long
     Select Case ws.Name
+    Case SH_RSV
+        Set hit = Intersect(Target, ws.Range(ws.Cells(R_ROW0, C_HOURS), ws.Cells(ws.Rows.Count, C_END)))
+        If hit Is Nothing Then Exit Sub
+        For Each ar In hit.Areas
+            r1 = ar.Row
+            r2 = MinL(ar.Row + ar.Rows.Count - 1, MaxL(LastDataRow(ws), r1) + 1)
+            If r2 >= r1 Then RecalcEnds ws, r1, r2
+        Next ar
+        ' 終了の列だけを手で書き換えたときは、自動であることを知らせる
+        If Target.Columns.Count = 1 And Target.Column = C_END And Target.Row >= R_ROW0 Then
+            Notify "終了は 開始＋処理時間 で自動で入ります（手では変えられません）。" & vbLf & _
+                   "変えたいときは 開始 か 処理時間 を直してください。", vbExclamation
+        End If
     Case SH_GANTT, SH_PGANTT, SH_MONTH
         If Intersect(Target, ws.Range(G_START_CELL & ":" & G_DAYS_CELL)) Is Nothing Then Exit Sub
         gSpeed = 0
         DrawGantt True
     End Select
 End Sub
+
+' r1〜r2 行の終了を 開始＋処理時間 で入れ直す
+Private Sub RecalcEnds(ByVal ws As Worksheet, ByVal r1 As Long, ByVal r2 As Long)
+    Dim st As Variant, hr As Variant, ed() As Variant, k As Long, n As Long
+    n = r2 - r1 + 1
+    st = ws.Range(ws.Cells(r1, C_START), ws.Cells(r2, C_START)).Value
+    hr = ws.Range(ws.Cells(r1, C_HOURS), ws.Cells(r2, C_HOURS)).Value
+    If n = 1 Then
+        st = Array2(st)
+        hr = Array2(hr)
+    End If
+    ReDim ed(1 To n, 1 To 1)
+    For k = 1 To n
+        ed(k, 1) = EndValue(st(k, 1), hr(k, 1))
+    Next k
+    Application.EnableEvents = False
+    ws.Range(ws.Cells(r1, C_END), ws.Cells(r2, C_END)).Value = ed
+    Application.EnableEvents = True
+End Sub
+
+' 1セルの .Value を (1,1) の配列にする
+Private Function Array2(ByVal v As Variant) As Variant
+    Dim a(1 To 1, 1 To 1) As Variant
+    a(1, 1) = v
+    Array2 = a
+End Function
+
+' 終了の値（開始が日時で処理時間が正の数なら 開始＋処理時間、そうでなければ空欄）
+Private Function EndValue(ByVal st As Variant, ByVal hr As Variant) As Variant
+    EndValue = Empty
+    If Not IsDateV(st) Then Exit Function
+    If NzNum(hr, 0) <= 0 Then Exit Function
+    EndValue = CDate(CDbl(CDate(st)) + NzNum(hr, 0) / 24#)
+End Function
 
 Private Function GanttSheetOrDefault() As Worksheet
     Dim nm As String
@@ -1237,7 +1288,7 @@ Private Function LoadSettings(Optional ByVal extra As Variant) As Boolean
     LoadSettings = True
 End Function
 
-' データのある最後の行（No・終了は数式なので見ない）
+' データのある最後の行（No は数式、終了は自動なので見ない）
 Private Function LastDataRow(ByVal ws As Worksheet) As Long
     Dim c As Variant, r As Long, m As Long
     m = R_ROW0 - 1
