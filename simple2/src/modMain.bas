@@ -77,8 +77,7 @@ Private gNCol As Long
 
 Private gNF As Long
 Private gFName() As String
-Private gFOK() As Boolean
-Private gFColor() As Long     ' 炉の色（設定シート D 列の塗り。-1 = 未設定）
+Private gFColor() As Long     ' 炉の色（設定シート C 列の塗り。-1 = 未設定）
 Private gNJ As Long
 Private gJName() As String
 Private gJStock() As Long
@@ -193,7 +192,6 @@ Public Function CheckAll(Optional ByVal silent As Boolean = True) As Long
             If gF(i) = -1 Then AddMsg msg, "炉が未登録"
             If gJ(i) = -1 Then AddMsg msg, "治具が未登録"
             If gF(i) > 0 Then
-                If Not gFOK(gF(i)) Then AddMsg msg, "炉が使用不可"
                 ' 炉の停止期間と重なっていないか
                 If gS(i) >= 0 Then
                     For k = 1 To gNSt
@@ -623,7 +621,7 @@ Private Function DrawSheet(ByVal sheetName As String, ByVal parts As Boolean) As
         For f = 1 To gNF
             fRow(f) = r
             ws.Cells(r, 1).Value = gFName(f)
-            If gFOK(f) Then ws.Cells(r, 2).Value = "炉" Else ws.Cells(r, 2).Value = "炉（使用不可）"
+            ws.Cells(r, 2).Value = "炉"
             r = r + 1
         Next f
         ' 炉と治具の間は1行あける
@@ -700,16 +698,6 @@ Private Function DrawSheet(ByVal sheetName As String, ByVal parts As Boolean) As
             End If
         Next i
     Else
-        '--- 使用不可の炉 ---
-        For f = 1 To gNF
-            If Not gFOK(f) Then
-                With ws.Range(ws.Cells(fRow(f), G_COL0), ws.Cells(fRow(f), lastC)).Interior
-                    .Color = RGB(166, 166, 166)
-                    .Pattern = xlPatternLightUp
-                    .PatternColor = RGB(89, 89, 89)
-                End With
-            End If
-        Next f
 
         '--- 炉の停止期間（斜線＋「停止」）---
         For k = 1 To gNSt
@@ -939,7 +927,7 @@ Private Function DrawMonth() As Boolean
     fr0 = G_ROW0 + 1
     For f = 1 To gNF
         ws.Cells(fr0 + f - 1, 1).Value = gFName(f)
-        If gFOK(f) Then ws.Cells(fr0 + f - 1, 2).Value = "炉" Else ws.Cells(fr0 + f - 1, 2).Value = "炉（使用不可）"
+        ws.Cells(fr0 + f - 1, 2).Value = "炉"
     Next f
     secP = fr0 + gNF + 1          ' 炉と品番の間は1行あける
     r = secP + 1
@@ -1338,11 +1326,10 @@ Private Function LoadSettings(Optional ByVal extra As Variant) As Boolean
     gErr = ""
     '--- 炉 ---
     Set ws = ThisWorkbook.Worksheets(SH_SET)
-    v = ws.Range(ws.Cells(S_ROW0, 1), ws.Cells(S_ROW0 + S_ROWS - 1, 2)).Value
+    v = ws.Range(ws.Cells(S_ROW0, 1), ws.Cells(S_ROW0 + S_ROWS - 1, 2)).Value   ' A = 炉名（B = メモ）
     Set fIdx = CreateObject("Scripting.Dictionary")
     gNF = 0
     ReDim gFName(1 To S_ROWS)
-    ReDim gFOK(1 To S_ROWS)
     ReDim gFColor(1 To S_ROWS)
     For i = 1 To S_ROWS
         nm = NzStr(v(i, 1))
@@ -1350,8 +1337,7 @@ Private Function LoadSettings(Optional ByVal extra As Variant) As Boolean
             If Not fIdx.Exists(nm) Then
                 gNF = gNF + 1
                 gFName(gNF) = nm
-                gFOK(gNF) = (NzStr(v(i, 2)) <> "×")
-                gFColor(gNF) = CellFill(ws.Cells(S_ROW0 + i - 1, 4))
+                gFColor(gNF) = CellFill(ws.Cells(S_ROW0 + i - 1, 3))   ' C 列の塗り
                 fIdx(nm) = gNF
             End If
         End If

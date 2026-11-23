@@ -40,17 +40,17 @@ End Sub
 Private Sub SetupSettings(ByVal ws As Worksheet)
     Dim y As Long, i As Long, hol As Variant, d As Date
     Title ws, "設定（炉・治具・稼働時間・休日・炉の停止期間）", _
-        "ここに登録した炉と治具が、予約シートのプルダウンに出ます。ずっと使えない炉は使用可否を×に、点検などで一時的に止めるときは右の「炉の停止期間」に時間単位で入れてください。色の列はセルを塗りつぶすと、その色で予定表に描きます（塗りなし＝自動）。"
+        "ここに登録した炉と治具が、予約シートのプルダウンに出ます。炉が使えない期間（点検・故障など）は右の「炉の停止期間」に時間単位で入れてください（ずっと使えないときは停止終了を遠い先の日付に）。色の列はセルを塗りつぶすと、その色で予定表に描きます（塗りなし＝自動）。"
 
-    HeadCells ws.Range("A3:D3"), Array("炉名", "使用可否", "メモ", "色")
+    HeadCells ws.Range("A3:C3"), Array("炉名", "メモ", "色")
     HeadCells ws.Range("E3:G3"), Array("治具名", "保有数", "色")
     HeadCells ws.Range("H3:I3"), Array("項目", "値")
     HeadCells ws.Range("K3"), Array("休日一覧")
     HeadCells ws.Range("M3:Q3"), Array("停止する炉", "停止開始", "停止終了", "理由", "確認")
     ws.Columns("A").ColumnWidth = 16
-    ws.Columns("B").ColumnWidth = 8
-    ws.Columns("C").ColumnWidth = 14
-    ws.Columns("D").ColumnWidth = 5
+    ws.Columns("B").ColumnWidth = 14
+    ws.Columns("C").ColumnWidth = 5
+    ws.Columns("D").ColumnWidth = 2
     ws.Columns("E").ColumnWidth = 16
     ws.Columns("F").ColumnWidth = 8
     ws.Columns("G").ColumnWidth = 5
@@ -65,20 +65,20 @@ Private Sub SetupSettings(ByVal ws As Worksheet)
     ws.Columns("P").ColumnWidth = 14
     ws.Columns("Q").ColumnWidth = 18
 
-    PutRow ws, 4, 1, Array("真空炉1号", "○", "〜1200℃")
-    PutRow ws, 5, 1, Array("雰囲気炉(N2)", "○", "〜1000℃")
-    PutRow ws, 6, 1, Array("焼戻し炉", "○", "〜700℃")
+    PutRow ws, 4, 1, Array("真空炉1号", "〜1200℃")
+    PutRow ws, 5, 1, Array("雰囲気炉(N2)", "〜1000℃")
+    PutRow ws, 6, 1, Array("焼戻し炉", "〜700℃")
     PutRow ws, 4, 5, Array("焼入れラック", 2)
     PutRow ws, 5, 5, Array("真空トレイ", 1)
     PutRow ws, 6, 5, Array("焼戻しカゴ", 4)
     ' 色（サンプル。塗りなしにすると自動の色）
-    ws.Range("D4").Interior.Color = RGB(91, 155, 213)
-    ws.Range("D5").Interior.Color = RGB(112, 173, 71)
-    ws.Range("D6").Interior.Color = RGB(237, 125, 49)
+    ws.Range("C4").Interior.Color = RGB(91, 155, 213)
+    ws.Range("C5").Interior.Color = RGB(112, 173, 71)
+    ws.Range("C6").Interior.Color = RGB(237, 125, 49)
     ws.Range("G4").Interior.Color = RGB(142, 105, 184)
     ws.Range("G5").Interior.Color = RGB(70, 170, 170)
     ws.Range("G6").Interior.Color = RGB(230, 130, 170)
-    With ws.Range("D4:D43,G4:G43").Borders
+    With ws.Range("C4:C43,G4:G43").Borders
         .LineStyle = xlContinuous
         .Color = RGB(191, 191, 191)
     End With
@@ -112,12 +112,11 @@ Private Sub SetupSettings(ByVal ws As Worksheet)
     ws.Range("M45").Font.Size = 9
     ws.Range("M45").Font.Color = RGB(89, 89, 89)
 
-    InputFill ws.Range("A4:C43")
+    InputFill ws.Range("A4:B43")
     InputFill ws.Range("E4:F43")
     InputFill ws.Range("I4:I7")
     InputFill ws.Range("K4:K203")
     InputFill ws.Range("M4:P43")
-    ListValidation ws.Range("B4:B43"), "○,×"
     ListValidation ws.Range("I6:I7"), "○,×"
     With ws.Range("F4:F43").Validation
         .Delete
