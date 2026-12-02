@@ -1,10 +1,10 @@
 Attribute VB_Name = "modMain"
 Option Explicit
 '==========================================================
-' 試作日程 金属加工（1行 = 試作・作業1回）
+' 試作日程 金属加工（1行 = 試作・改造など1回。区分は設定シートで登録）
 '   設定シート : ライン・設備・稼働時間・休日・停止期間を登録
 '   予定シート : 予約と開始を手で入力 →［問題を確認］。終わったら 完了 に「済」
-'   予定表     : ［予定を更新］（設備 / 品番 / 月間）
+'   予定表     : ［予定を更新］（設備 / 件名 / 月間）
 '
 '   設備は「ライン」の下に登録する（1設備は1ラインだけ。ラインに入らない単独の設備も可）。
 '   予約の対象はラインか設備：
@@ -21,7 +21,7 @@ Option Explicit
 Public Const SH_SET As String = "設定"
 Public Const SH_RSV As String = "予定"
 Public Const SH_GANTT As String = "設備"
-Public Const SH_PGANTT As String = "品番"
+Public Const SH_PGANTT As String = "件名"
 Public Const SH_MONTH As String = "月間"
 
 ' 設定シート（4行目からデータ）
@@ -42,6 +42,8 @@ Public Const HOL_COL As Long = 13
 ' 停止期間（O〜R = 対象・停止開始・停止終了・理由、S = エラー）
 Public Const ST_COL0 As Long = 15
 Public Const ST_ROWS As Long = 40
+' 区分表 U〜V（区分名・色）
+Public Const K_COL0 As Long = 21
 ' 予定シート・停止期間のプルダウンの選択肢（Z 列、非表示。ライン名 → 設備名。マクロが作る）
 Public Const CH_COL As Long = 26
 Public Const CH_ROWS As Long = 80
@@ -50,16 +52,17 @@ Public Const CH_ROWS As Long = 80
 Public Const R_HDR As Long = 3
 Public Const R_ROW0 As Long = 4
 Public Const C_NO As Long = 1
-Public Const C_PART As Long = 2
-Public Const C_PROC As Long = 3
-Public Const C_TGT As Long = 4        ' 設備/ライン
-Public Const C_HOURS As Long = 5
-Public Const C_DUE As Long = 6
-Public Const C_START As Long = 7
-Public Const C_END As Long = 8
-Public Const C_DONE As Long = 9       ' 完了（空欄以外 = 完了。ダブルクリックで「済」を入れる・消す）
-Public Const C_CHECK As Long = 10     ' エラー
-Public Const N_COLS As Long = 10
+Public Const C_KIND As Long = 2       ' 区分（試作・改造など）
+Public Const C_PART As Long = 3       ' 品番・件名
+Public Const C_PROC As Long = 4       ' 工程・内容
+Public Const C_TGT As Long = 5        ' 設備/ライン
+Public Const C_HOURS As Long = 6
+Public Const C_DUE As Long = 7
+Public Const C_START As Long = 8
+Public Const C_END As Long = 9
+Public Const C_DONE As Long = 10      ' 完了（空欄以外 = 完了。ダブルクリックで「済」を入れる・消す）
+Public Const C_CHECK As Long = 11     ' エラー
+Public Const N_COLS As Long = 11
 
 ' ガントシート
 ' 1行目 = ボタン（A〜B 列は固定なので横にスクロールしても動かない）
@@ -76,7 +79,7 @@ Private Const M_MAXDAYS As Long = 92
 ' 区分けの見出し行の色（淡い色。文字は濃い灰色）
 Private Const CLR_L_HEAD As Long = 16446186     ' RGB(234, 242, 250)  ライン
 Private Const CLR_S_HEAD As Long = 15134973     ' RGB(253, 240, 230)  単独の設備
-Private Const CLR_P_HEAD As Long = 15267309     ' RGB(237, 245, 232)  品番
+Private Const CLR_P_HEAD As Long = 15267309     ' RGB(237, 245, 232)  件名
 ' 完了した予約の帯の色（灰色）
 Private Const CLR_DONE As Long = 12632256       ' RGB(192, 192, 192)
 
@@ -103,6 +106,9 @@ Private gNE As Long
 Private gEName() As String
 Private gELine() As Long      ' 設備のライン番号（0 = 単独）
 Private gEColor() As Long     ' 設備の色（設定シート H 列の塗り。-1 = 未設定）
+Private gNK As Long
+Private gKName() As String
+Private gKColor() As Long     ' 区分の色（設定シート V 列の塗り。-1 = 未設定）
 Private gNSt As Long          ' 停止期間の数（正しく入っている行だけ）
 Private gStTL() As Long       ' 停止の対象のライン番号（0 = 設備が対象）
 Private gStTE() As Long       ' 停止の対象の設備番号（0 = ラインが対象）
@@ -116,6 +122,7 @@ Private gV As Variant         ' 予定シートの値 (1..gN, 1..N_COLS)
 Private gTL() As Long         ' 対象のライン番号（0 = ラインではない）
 Private gTE() As Long         ' 対象の設備番号（0 = 設備ではない）
 Private gTBad() As Boolean    ' 対象が未登録
+Private gK() As Long          ' 区分の番号  0=空欄 / -1=未登録
 Private gH() As Double        ' 処理時間(h)
 Private gSd() As Double       ' 開始の日時（確認用）
 Private gEd() As Double       ' 終了の日時（確認用）
@@ -277,6 +284,7 @@ Public Function CheckAll(Optional ByVal silent As Boolean = True) As Long
         If Not RowBlank(i) And Not IsDone(i) Then    ' 完了した行は確認しない
             If NzStr(gV(i, C_TGT)) = "" Or gH(i) <= 0 Then AddMsg msg, "入力不足"
             If gTBad(i) Then AddMsg msg, "設備・ラインが未登録"
+            If gK(i) = -1 Then AddMsg msg, "区分が未登録"
             If gTL(i) > 0 Then
                 If gLNE(gTL(i)) = 0 Then AddMsg msg, "ラインに設備がない"
             End If
@@ -403,8 +411,8 @@ End Sub
 '==========================================================
 ' ガント
 '   設備 : 行 = ラインごとの見出し → 設備（1列 = 1時間。設定シート K7=○ なら夜・休日を1列に詰める）
-'   品番 : 行 = 品番（同上、納期の赤線つき）
-'   月間 : 1列 = 1日、行 = 設備と品番
+'   件名 : 行 = 品番・件名（同上、納期の赤線つき）
+'   月間 : 1列 = 1日、行 = 設備と件名
 '   どのシートも B2 = 表示開始日（空欄なら既定）、B3 = 日数
 '==========================================================
 Public Sub DrawGantt(Optional ByVal show As Boolean = False)
@@ -500,7 +508,7 @@ Public Sub OnSheetChange(ByVal ws As Worksheet, ByVal Target As Range)
                 Notify "終了は 開始＋処理時間 で自動で入ります（手では変えられません）。" & vbLf & _
                        "変えたいときは 開始 か 処理時間 を直してください。", vbExclamation
             ElseIf Target.Column = C_NO Then
-                Notify "No は品番を入れた行に自動で振られます（手では変えられません）。", vbExclamation
+                Notify "No は品番・件名を入れた行に自動で振られます（手では変えられません）。", vbExclamation
             End If
         End If
     Case SH_SET
@@ -529,7 +537,7 @@ Private Sub ClearErrCells(ByVal ws As Worksheet, ByVal r1 As Long, ByVal r2 As L
     Application.EnableEvents = ev
 End Sub
 
-' 書き換えた範囲の行のうち、入力欄（品番〜開始）が全部空になった行のエラー欄を消す
+' 書き換えた範囲の行のうち、入力欄（区分〜開始）が全部空になった行のエラー欄を消す
 Private Sub ClearBlankRowErrs(ByVal ws As Worksheet, ByVal Target As Range)
     Dim ar As Range, r As Long, r1 As Long, r2 As Long, lastR As Long
     lastR = ws.UsedRange.Row + ws.UsedRange.Rows.Count - 1
@@ -537,7 +545,7 @@ Private Sub ClearBlankRowErrs(ByVal ws As Worksheet, ByVal Target As Range)
         r1 = MaxL(ar.Row, R_ROW0)
         r2 = MinL(ar.Row + ar.Rows.Count - 1, lastR)
         For r = r1 To r2
-            If Application.WorksheetFunction.CountA(ws.Range(ws.Cells(r, C_PART), ws.Cells(r, C_START))) = 0 Then
+            If Application.WorksheetFunction.CountA(ws.Range(ws.Cells(r, C_KIND), ws.Cells(r, C_START))) = 0 Then
                 If NzStr(ws.Cells(r, C_CHECK).Value) <> "" Or ws.Cells(r, C_CHECK).Interior.ColorIndex <> xlColorIndexNone Then
                     ClearErrCells ws, r, r
                 End If
@@ -786,7 +794,7 @@ Private Function DrawSheet(ByVal sheetName As String, ByVal parts As Boolean) As
         .ShrinkToFit = True
         .Interior.Color = RGB(242, 242, 242)
     End With
-    If parts Then ws.Cells(G_H1, 1).Value = "品番" Else ws.Cells(G_H1, 1).Value = "ライン / 設備"
+    If parts Then ws.Cells(G_H1, 1).Value = "品番・件名" Else ws.Cells(G_H1, 1).Value = "ライン / 設備"
     ws.Cells(G_H2, 1).Value = "（数字＝時）"
     ws.Cells(G_H2, 1).Font.Size = 8
 
@@ -794,7 +802,7 @@ Private Function DrawSheet(ByVal sheetName As String, ByVal parts As Boolean) As
     r = G_ROW0
     Set pRow = CreateObject("Scripting.Dictionary")
     If parts Then
-        ' 品番（予定シートに出てくる順）
+        ' 品番・件名（予定シートに出てくる順）
         For i = 1 To gN
             nm = NzStr(gV(i, C_PART))
             If nm <> "" Then
@@ -833,13 +841,13 @@ Private Function DrawSheet(ByVal sheetName As String, ByVal parts As Boolean) As
     Loop
 
     If parts Then
-        '--- 品番の行：予約 ---
+        '--- 件名の行：予約 ---
         For i = 1 To gN
             nm = NzStr(gV(i, C_PART))
             If gS(i) >= 0 And nm <> "" Then
                 late = False
                 If IsDateV(gV(i, C_DUE)) Then late = (gEd(i) > DueEnd(i) + EPS)
-                lbl = RowLabel(i) & " " & NzStr(gV(i, C_PROC))
+                lbl = RowLabel(i) & " " & KindPrefix(i) & NzStr(gV(i, C_PROC))
                 If NzStr(gV(i, C_TGT)) <> "" Then lbl = lbl & " [" & NzStr(gV(i, C_TGT)) & "]"
                 If IsDone(i) Then
                     lbl = "済 " & lbl
@@ -875,7 +883,7 @@ Private Function DrawSheet(ByVal sheetName As String, ByVal parts As Boolean) As
         '--- 設備の行：予約（ラインの予約はそのラインの全設備の行に）---
         For i = 1 To gN
             If gS(i) >= 0 And HasTarget(i) Then
-                lbl = DonePrefix(i) & RowLabel(i) & " " & NzStr(gV(i, C_PART)) & " " & NzStr(gV(i, C_PROC))
+                lbl = DonePrefix(i) & RowLabel(i) & " " & KindPrefix(i) & NzStr(gV(i, C_PART)) & " " & NzStr(gV(i, C_PROC))
                 If gTL(i) > 0 Then lbl = lbl & " [" & gLName(gTL(i)) & "]"
                 For e = 1 To gNE
                     If Uses(i, e) Then PaintBar ws, gERow(e), i, s0, nC, lbl, False, BarColor(i)
@@ -1051,15 +1059,15 @@ Private Function DrawMonth() As Boolean
         .Font.Size = 9
     End With
     ws.Range(ws.Cells(G_H2, G_COL0), ws.Cells(G_H2, lastC)).Interior.Color = RGB(242, 242, 242)
-    ws.Cells(G_H1, 1).Value = "設備 / 品番"
+    ws.Cells(G_H1, 1).Value = "設備 / 件名"
     ws.Cells(G_H2, 1).Value = "（1列＝1日）"
     ws.Cells(G_H2, 1).Font.Size = 8
 
-    '--- 行（ラインごとの見出し → 設備、■品番 の見出し → 品番）---
+    '--- 行（ラインごとの見出し → 設備、■件名 の見出し → 件名）---
     r = LayoutEquipRows(ws, G_ROW0)
     secGap = 0
     If r > G_ROW0 Then
-        secGap = r                ' 設備と品番の間は1行あける
+        secGap = r                ' 設備と件名の間は1行あける
         r = r + 1
     End If
     secP = r
@@ -1093,7 +1101,7 @@ Private Function DrawMonth() As Boolean
 
     '--- 区分けの見出し行 ---
     PaintHeads ws, lastC
-    SectionHead ws, secP, lastC, "■ 品番（" & pRow.Count & "）", CLR_P_HEAD
+    SectionHead ws, secP, lastC, "■ 件名（" & pRow.Count & "）", CLR_P_HEAD
 
     '--- 停止期間（その日に少しでもかかれば斜線＋「停止」。予約があればその上に描く）---
     For k = 1 To gNSt
@@ -1120,7 +1128,7 @@ Private Function DrawMonth() As Boolean
         de = ds + 24
         c = G_COL0 + d
 
-        '--- 設備の行：その日にその設備を使う予約の品番 ---
+        '--- 設備の行：その日にその設備を使う予約の件名 ---
         For e = 1 To gNE
             nh = 0
             For i = 1 To gN
@@ -1175,7 +1183,7 @@ Private Function DrawMonth() As Boolean
             End If
         Next e
 
-        '--- 品番の行：その日の工程 ---
+        '--- 件名の行：その日の工程・内容 ---
         For i = 1 To gN
             nm = NzStr(gV(i, C_PART))
             If gS(i) >= 0 And nm <> "" And gS(i) < de And gE(i) > ds Then
@@ -1249,7 +1257,7 @@ Private Function DrawMonth() As Boolean
     DrawMonth = True
 End Function
 
-' 品番の行の B 列：予約の全件数・未完の件数と、未完の中で一番早い納期
+' 件名の行の B 列：予約の全件数・未完の件数と、未完の中で一番早い納期
 Private Function PartNote(ByVal nm As String) As String
     Dim i As Long, n As Long, nOpen As Long, due As Double
     due = 0
@@ -1308,6 +1316,11 @@ Private Function IsDone(ByVal i As Long) As Boolean
     IsDone = (NzStr(gV(i, C_DONE)) <> "")
 End Function
 
+' 区分（「改造 」のように後ろに空白。空欄なら何もなし）
+Private Function KindPrefix(ByVal i As Long) As String
+    If NzStr(gV(i, C_KIND)) <> "" Then KindPrefix = NzStr(gV(i, C_KIND)) & " "
+End Function
+
 Private Function DonePrefix(ByVal i As Long) As String
     If IsDone(i) Then DonePrefix = "済 "
 End Function
@@ -1317,9 +1330,12 @@ Private Function BarColor(ByVal i As Long) As Long
     If IsDone(i) Then BarColor = CLR_DONE Else BarColor = TargetColor(i)
 End Function
 
-' 予約 i の色：設備なら設備の色 → ラインの色、ラインならラインの色。どれもなければ行ごとの自動の色
+' 予約 i の色：区分に色があればその色。なければ 設備なら設備の色 → ラインの色、ラインならラインの色。
+'   どれもなければ行ごとの自動の色
 Private Function TargetColor(ByVal i As Long) As Long
     TargetColor = -1
+    If gK(i) > 0 Then TargetColor = gKColor(gK(i))
+    If TargetColor >= 0 Then Exit Function
     If gTE(i) > 0 Then
         TargetColor = gEColor(gTE(i))
         If TargetColor < 0 And gELine(gTE(i)) > 0 Then TargetColor = gLColor(gELine(gTE(i)))
@@ -1442,7 +1458,7 @@ End Function
 '==========================================================
 Private Function LoadSettings(Optional ByVal extra As Variant) As Boolean
     Dim ws As Worksheet, v As Variant, i As Long, nm As String, ln As String, last As Long
-    Dim hs As Long, he As Long, wkEnd As Boolean, hol As Object, lIdx As Object, eIdx As Object
+    Dim hs As Long, he As Long, wkEnd As Boolean, hol As Object, lIdx As Object, eIdx As Object, kIdx As Object
     Dim minD As Double, maxD As Double, x As Double, dd As Long, hr As Long, d As Date
 
     gErr = ""
@@ -1496,6 +1512,24 @@ Private Function LoadSettings(Optional ByVal extra As Variant) As Boolean
                 End If
                 gEColor(gNE) = CellFill(ws.Cells(S_ROW0 + i - 1, E_COL0 + 3))
                 eIdx(nm) = gNE
+            End If
+        End If
+    Next i
+
+    '--- 区分（U = 区分名、V = 色）---
+    v = ws.Range(ws.Cells(S_ROW0, K_COL0), ws.Cells(S_ROW0 + S_ROWS - 1, K_COL0)).Value
+    Set kIdx = CreateObject("Scripting.Dictionary")
+    gNK = 0
+    ReDim gKName(1 To S_ROWS)
+    ReDim gKColor(1 To S_ROWS)
+    For i = 1 To S_ROWS
+        nm = NzStr(v(i, 1))
+        If nm <> "" Then
+            If Not kIdx.Exists(nm) Then
+                gNK = gNK + 1
+                gKName(gNK) = nm
+                gKColor(gNK) = CellFill(ws.Cells(S_ROW0 + i - 1, K_COL0 + 1))
+                kIdx(nm) = gNK
             End If
         End If
     Next i
@@ -1557,6 +1591,7 @@ Private Function LoadSettings(Optional ByVal extra As Variant) As Boolean
         ReDim gTL(1 To gN)
         ReDim gTE(1 To gN)
         ReDim gTBad(1 To gN)
+        ReDim gK(1 To gN)
         ReDim gH(1 To gN)
         ReDim gSd(1 To gN)
         ReDim gEd(1 To gN)
@@ -1572,6 +1607,14 @@ Private Function LoadSettings(Optional ByVal extra As Variant) As Boolean
                 gTE(i) = eIdx(nm)
             Else
                 gTBad(i) = True
+            End If
+            nm = NzStr(gV(i, C_KIND))
+            If nm = "" Then
+                gK(i) = 0
+            ElseIf kIdx.Exists(nm) Then
+                gK(i) = kIdx(nm)
+            Else
+                gK(i) = -1
             End If
             gH(i) = NzNum(gV(i, C_HOURS), 0)
             If gH(i) < 0 Then gH(i) = 0
@@ -1623,7 +1666,7 @@ End Function
 Private Function LastDataRow(ByVal ws As Worksheet) As Long
     Dim c As Variant, r As Long, m As Long
     m = R_ROW0 - 1
-    For Each c In Array(C_PART, C_PROC, C_TGT, C_HOURS, C_DUE, C_START)
+    For Each c In Array(C_KIND, C_PART, C_PROC, C_TGT, C_HOURS, C_DUE, C_START)
         r = ws.Cells(ws.Rows.Count, CLng(c)).End(xlUp).Row
         If r > m Then m = r
     Next c
@@ -1631,7 +1674,7 @@ Private Function LastDataRow(ByVal ws As Worksheet) As Long
 End Function
 
 Private Function RowBlank(ByVal i As Long) As Boolean
-    RowBlank = (NzStr(gV(i, C_PART)) = "" And NzStr(gV(i, C_TGT)) = "" And _
+    RowBlank = (NzStr(gV(i, C_KIND)) = "" And NzStr(gV(i, C_PART)) = "" And NzStr(gV(i, C_TGT)) = "" And _
                 NzStr(gV(i, C_HOURS)) = "" And NzStr(gV(i, C_START)) = "")
 End Function
 

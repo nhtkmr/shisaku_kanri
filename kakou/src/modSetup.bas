@@ -25,6 +25,7 @@ Public Sub SetupSimple(ByVal path As String)
     SetupSettings wb.Worksheets(SH_SET)
     sh = "'" & SH_SET & "'!"
     wb.Names.Add Name:="ライン一覧", RefersTo:="=OFFSET(" & sh & "$A$4,0,0,MAX(1,COUNTA(" & sh & "$A$4:$A$43)),1)"
+    wb.Names.Add Name:="区分一覧", RefersTo:="=OFFSET(" & sh & "$U$4,0,0,MAX(1,COUNTA(" & sh & "$U$4:$U$43)),1)"
     wb.Names.Add Name:="対象一覧", RefersTo:="=OFFSET(" & sh & "$Z$4,0,0,MAX(1,COUNTA(" & sh & "$Z$4:$Z$83)),1)"
     ListValidation wb.Worksheets(SH_SET).Range("F4:F43"), "=ライン一覧"
     ListValidation wb.Worksheets(SH_SET).Range("O4:O43"), "=対象一覧"
@@ -42,15 +43,16 @@ End Sub
 '--- 設定 ---
 Private Sub SetupSettings(ByVal ws As Worksheet)
     Dim y As Long, i As Long, hol As Variant, d As Date
-    Title ws, "設定（ライン・設備・稼働時間・休日・停止期間）", _
+    Title ws, "設定（ライン・設備・稼働時間・休日・停止期間・区分）", _
         "ラインと設備を登録すると、予定シートの「設備/ライン」のプルダウンに出ます。設備は F 列でラインを選ぶとそのラインの下に入ります（空欄＝単独の設備）。" & _
-        "メンテなどで止める期間は右の「停止期間」に、ラインか設備を選んで時間単位で入れてください。色の列はセルを塗りつぶすと、その色で予定表に描きます（塗りなし＝自動）。"
+        "メンテなどで止める期間は右の「停止期間」に、ラインか設備を選んで時間単位で入れてください。区分（試作・改造など）は U 列に自由に足せます。色の列はセルを塗りつぶすと、その色で予定表に描きます（区分の色 → 設備の色 → ラインの色の順。塗りなし＝自動）。"
 
     HeadCells ws.Range("A3:C3"), Array("ライン名", "メモ", "色")
     HeadCells ws.Range("E3:H3"), Array("設備名", "ライン", "メモ", "色")
     HeadCells ws.Range("J3:K3"), Array("項目", "値")
     HeadCells ws.Range("M3"), Array("休日一覧")
     HeadCells ws.Range("O3:S3"), Array("停止する対象", "停止開始", "停止終了", "理由", "エラー")
+    HeadCells ws.Range("U3:V3"), Array("区分", "色")
     HeadCells ws.Range("Z3"), Array("選択肢")
     ws.Columns("A").ColumnWidth = 14
     ws.Columns("B").ColumnWidth = 14
@@ -71,6 +73,15 @@ Private Sub SetupSettings(ByVal ws As Worksheet)
     ws.Columns("Q").ColumnWidth = 15
     ws.Columns("R").ColumnWidth = 14
     ws.Columns("S").ColumnWidth = 16
+    ws.Columns("T").ColumnWidth = 2
+    ws.Columns("U").ColumnWidth = 10
+    ws.Columns("V").ColumnWidth = 5
+
+    ' 区分（サンプル。色は塗りなし＝設備・ラインの色）
+    ws.Range("U4").Value = "試作"
+    ws.Range("U5").Value = "改造"
+    ws.Range("U6").Value = "その他"
+    ws.Range("V5").Interior.Color = RGB(142, 105, 184)
 
     ' ライン（サンプル）
     PutRow ws, 4, 1, Array("Aライン", "プレス〜洗浄")
@@ -85,7 +96,7 @@ Private Sub SetupSettings(ByVal ws As Worksheet)
     PutRow ws, 8, 5, Array("溶接1", "Bライン", "ロボット")
     PutRow ws, 9, 5, Array("測定機", "", "三次元測定")
     ws.Range("H9").Interior.Color = RGB(237, 125, 49)
-    With ws.Range("C4:C43,H4:H43").Borders
+    With ws.Range("C4:C43,H4:H43,V4:V43").Borders
         .LineStyle = xlContinuous
         .Color = RGB(191, 191, 191)
     End With
@@ -126,6 +137,7 @@ Private Sub SetupSettings(ByVal ws As Worksheet)
     InputFill ws.Range(W_START & ":" & W_COMPRESS)
     InputFill ws.Range("M4:M203")
     InputFill ws.Range("O4:R43")
+    InputFill ws.Range("U4:U43")
     ListValidation ws.Range(W_WEEKEND & ":" & W_COMPRESS), "○,×"
     ' 選択肢の列はマクロが作るので隠す
     ws.Columns(CH_COL).Hidden = True
@@ -136,11 +148,11 @@ End Sub
 Private Sub SetupReserve(ByVal ws As Worksheet)
     Dim hdr As Variant, w As Variant, i As Long, d0 As Date, d1 As Date, r As Long, last As Long, b As Object
 
-    Title ws, "予定（1行＝試作・作業1回）", _
-        "黄色を入力（開始も手で入れる）。設備/ライン はラインを選ぶとラインの全設備、設備を選ぶとその1台を使います。終了は 開始＋処理時間 で自動（手では変えられません）。" & _
+    Title ws, "予定（1行＝試作・改造など1回）", _
+        "黄色を入力（開始も手で入れる）。区分（試作・改造など）は設定シートで足せます。改造など品番のないものは 品番・件名 に件名を。設備/ライン はラインを選ぶとラインの全設備、設備を選ぶとその1台を使います。終了は 開始＋処理時間 で自動（手では変えられません）。" & _
         "入れたら［問題を確認］で重なりなどをエラー列に出します。納期・開始はダブルクリックでカレンダー。終わったら 完了 をダブルクリックで「済」（行が灰色になり、その行は確認しません）。"
-    hdr = Array("No", "品番", "工程", "設備/ライン", "時間(h)", "納期", "開始", "終了(自動)", "完了", "エラー")
-    w = Array(5, 10, 11, 14, 7, 11, 14, 14, 6, 40)
+    hdr = Array("No", "区分", "品番・件名", "工程・内容", "設備/ライン", "時間(h)", "納期", "開始", "終了(自動)", "完了", "エラー")
+    w = Array(5, 8, 16, 12, 14, 7, 11, 14, 14, 6, 40)
     For i = 0 To UBound(hdr)
         ws.Cells(R_HDR, i + 1).Value = hdr(i)
         ws.Columns(i + 1).ColumnWidth = w(i)
@@ -166,7 +178,7 @@ Private Sub SetupReserve(ByVal ws As Worksheet)
         .Font.Color = RGB(0, 70, 170)
         .Interior.Color = RGB(242, 242, 242)
     End With
-    InputFill ws.Range(ws.Cells(R_ROW0, C_PART), ws.Cells(last, C_START))
+    InputFill ws.Range(ws.Cells(R_ROW0, C_KIND), ws.Cells(last, C_START))
     ws.Range(ws.Cells(R_ROW0, C_DUE), ws.Cells(last, C_DUE)).NumberFormatLocal = "m/d(aaa)"
     ws.Range(ws.Cells(R_ROW0, C_START), ws.Cells(last, C_END)).NumberFormatLocal = "m/d(aaa) h:mm"
     ws.Range(ws.Cells(R_ROW0, C_HOURS), ws.Cells(last, C_HOURS)).HorizontalAlignment = xlCenter
@@ -174,14 +186,15 @@ Private Sub SetupReserve(ByVal ws As Worksheet)
     InputFill ws.Range(ws.Cells(R_ROW0, C_DONE), ws.Cells(last, C_DONE))
     ws.Range(ws.Cells(R_ROW0, C_DONE), ws.Cells(last, C_DONE)).HorizontalAlignment = xlCenter
     ListValidation ws.Range(ws.Cells(R_ROW0, C_DONE), ws.Cells(last, C_DONE)), "済"
-    ' 完了した行は灰色（条件付き書式。I 列 = 完了）
+    ' 完了した行は灰色（条件付き書式。J 列 = 完了）
     With ws.Range(ws.Cells(R_ROW0, 1), ws.Cells(last, N_COLS)).FormatConditions.Add( _
-            Type:=xlExpression, Formula1:="=$I" & R_ROW0 & "<>""""")
+            Type:=xlExpression, Formula1:="=$J" & R_ROW0 & "<>""""")
         .Interior.Color = RGB(217, 217, 217)
         .Font.Color = RGB(128, 128, 128)
     End With
 
     ListValidation ws.Range(ws.Cells(R_ROW0, C_TGT), ws.Cells(last, C_TGT)), "=対象一覧"
+    ListValidation ws.Range(ws.Cells(R_ROW0, C_KIND), ws.Cells(last, C_KIND)), "=区分一覧"
     With ws.Range(ws.Cells(R_ROW0, C_HOURS), ws.Cells(last, C_HOURS)).Validation
         .Delete
         .Add Type:=xlValidateDecimal, AlertStyle:=xlValidAlertStop, Operator:=xlGreater, Formula1:="0"
@@ -191,15 +204,17 @@ Private Sub SetupReserve(ByVal ws As Worksheet)
     d0 = NextWorkday(Date)
     d1 = NextWorkday(d0)
     r = R_ROW0
-    SampleRow ws, r + 0, "P-101", "試作", "Aライン", 6, d0 + 5, d0 + TimeSerial(8, 0, 0)
-    SampleRow ws, r + 1, "P-201", "試作", "Bライン", 8, d0 + 5, d0 + TimeSerial(8, 0, 0)
-    SampleRow ws, r + 2, "P-101", "寸法測定", "測定機", 2, d0 + 5, d0 + TimeSerial(15, 0, 0)
+    SampleRow ws, r + 0, "試作", "P-101", "初回試作", "Aライン", 6, d0 + 5, d0 + TimeSerial(8, 0, 0)
+    SampleRow ws, r + 1, "試作", "P-201", "初回試作", "Bライン", 8, d0 + 5, d0 + TimeSerial(8, 0, 0)
+    SampleRow ws, r + 2, "その他", "P-101", "寸法測定", "測定機", 2, d0 + 5, d0 + TimeSerial(15, 0, 0)
     ' 4行目はわざと1行目（Aライン）と切削1が重なる（確認で「重複」が出る例）
-    SampleRow ws, r + 3, "P-102", "単品加工", "切削1", 3, d0 + 6, d0 + TimeSerial(10, 0, 0)
-    SampleRow ws, r + 4, "P-102", "試作", "Aライン", 6, d0 + 7, d1 + TimeSerial(8, 0, 0)
-    SampleRow ws, r + 5, "P-201", "寸法測定", "測定機", 2, d0 + 6, d1 + TimeSerial(9, 0, 0)
-    ' 7行目は開始なし（「開始未入力」の例）
-    SampleRow ws, r + 6, "P-103", "試作", "Aライン", 5, d0 + 8, Empty
+    SampleRow ws, r + 3, "試作", "P-102", "単品加工", "切削1", 3, d0 + 6, d0 + TimeSerial(10, 0, 0)
+    SampleRow ws, r + 4, "試作", "P-102", "2回目試作", "Aライン", 6, d0 + 7, d1 + TimeSerial(8, 0, 0)
+    SampleRow ws, r + 5, "その他", "P-201", "寸法測定", "測定機", 2, d0 + 6, d1 + TimeSerial(9, 0, 0)
+    ' 改造（品番がないので件名を入れる）
+    SampleRow ws, r + 6, "改造", "溶接1 治具改造", "治具の作り直し", "溶接1", 4, d0 + 6, d1 + TimeSerial(13, 0, 0)
+    ' 8行目は開始なし（「開始未入力」の例）
+    SampleRow ws, r + 7, "試作", "P-103", "初回試作", "Aライン", 5, d0 + 8, Empty
 
     ' ボタン（行の高さを先に決める。あとで変えるとボタンも伸びる）
     ws.Rows(1).RowHeight = 32           ' ボタン（上3＋高さ26）が2行目にはみ出さない高さ
@@ -224,8 +239,9 @@ Private Function NextWorkday(ByVal d As Date) As Date
     NextWorkday = d
 End Function
 
-Private Sub SampleRow(ByVal ws As Worksheet, ByVal r As Long, ByVal part As String, ByVal proc As String, _
+Private Sub SampleRow(ByVal ws As Worksheet, ByVal r As Long, ByVal kind As String, ByVal part As String, ByVal proc As String, _
                       ByVal tgt As String, ByVal hrs As Double, ByVal due As Date, ByVal st As Variant)
+    ws.Cells(r, C_KIND).Value = kind
     ws.Cells(r, C_PART).Value = part
     ws.Cells(r, C_PROC).Value = proc
     ws.Cells(r, C_TGT).Value = tgt
@@ -234,7 +250,7 @@ Private Sub SampleRow(ByVal ws As Worksheet, ByVal r As Long, ByVal part As Stri
     If Not IsEmpty(st) Then ws.Cells(r, C_START).Value = st
 End Sub
 
-'--- 予定表（kind: 0 = 設備、1 = 品番、2 = 月間）---
+'--- 予定表（kind: 0 = 設備、1 = 件名、2 = 月間）---
 '   1行目 = ボタン（A〜B 列は固定なので、横にスクロールしても動かない）
 '   A2/B2 = 表示開始日、A3/B3 = 日数、4〜5行目 = 見出し（マクロが描く）
 Private Sub SetupGantt(ByVal ws As Worksheet, ByVal kind As Long)
@@ -268,13 +284,13 @@ Private Sub SetupGantt(ByVal ws As Worksheet, ByVal kind As Long)
     Select Case kind
     Case 0
         ws.Cells(2, lc).Value = "表示開始日が空欄なら前日から（日数は最大31）。夜・休日を1列に詰めるかは設定シートで切り替え。"
-        ws.Cells(3, lc).Value = "■ライン の見出しの下がそのラインの設備（最後に単独の設備）　塗り＝使用中（ラインの予約はラインの全設備に）　灰色＝稼働時間外（夜・休）　斜線＝停止期間　赤＝重なり・停止中の予約　「済」＋灰色＝完了"
+        ws.Cells(3, lc).Value = "■ライン の見出しの下がそのラインの設備（最後に単独の設備）　塗り＝使用中（ラインの予約はラインの全設備に）　灰色＝稼働時間外（夜・休）　斜線＝停止期間　赤＝重なり・停止中の予約　「済」＋灰色＝完了　色＝区分の色（なければ設備・ラインの色）"
     Case 1
         ws.Cells(2, lc).Value = "表示開始日が空欄なら前日から（日数は最大31）。夜・休日を1列に詰めるかは設定シートで切り替え。"
-        ws.Cells(3, lc).Value = "1行＝1品番。帯に [設備/ライン] を表示。塗り＝使用中（開始〜終了）　灰色＝稼働時間外（夜・休）　赤い縦線＝納期　赤字＝納期遅れ　「済」＋灰色＝完了　B列＝全件数・未完の件数"
+        ws.Cells(3, lc).Value = "1行＝1つの品番・件名。帯に 区分 と [設備/ライン] を表示。塗り＝使用中（開始〜終了）　灰色＝稼働時間外（夜・休）　赤い縦線＝納期　赤字＝納期遅れ　「済」＋灰色＝完了　B列＝全件数・未完の件数"
     Case Else
         ws.Cells(2, lc).Value = "1列＝1日。表示開始日が空欄なら今週の月曜から（日数は最大92）。"
-        ws.Cells(3, lc).Value = "設備の行＝その日に使う品番　■品番 の行＝その日の工程　斜線＋停止＝停止期間　赤＝重なり・停止中の予約　赤い縦線＝納期　赤字＝納期遅れ　「済」＋灰色＝完了　B列＝全件数・未完の件数"
+        ws.Cells(3, lc).Value = "設備の行＝その日に使う品番・件名　■件名 の行＝その日の工程・内容　斜線＋停止＝停止期間　赤＝重なり・停止中の予約　赤い縦線＝納期　赤字＝納期遅れ　「済」＋灰色＝完了　B列＝全件数・未完の件数"
     End Select
     ws.Range(ws.Cells(2, lc), ws.Cells(3, lc)).Font.Size = 9
     ws.Range(ws.Cells(2, lc), ws.Cells(3, lc)).Font.Color = RGB(89, 89, 89)
