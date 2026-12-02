@@ -195,14 +195,17 @@ Private Sub SetupReserve(ByVal ws As Worksheet)
     ' 8行目は開始なし（「開始未入力」の例）
     SampleRow ws, r + 7, "A-1002", "焼戻し", "焼戻し炉", "焼戻しカゴ", 5, d0 + 7, Empty
 
-    ' ボタン
+    ' ボタン（行の高さを先に決める。あとで変えるとボタンも伸びる）
+    ws.Rows(1).RowHeight = 32           ' ボタン（上3＋高さ26）が2行目にはみ出さない高さ
     Set b = ws.Buttons.Add(ws.Cells(1, C_START).Left, 3, 90, 26)
     b.Caption = "問題を確認"
     b.OnAction = "CheckButton"
     Set b = ws.Buttons.Add(ws.Cells(1, C_START).Left + 96, 3, 90, 26)
     b.Caption = "予定を更新"
     b.OnAction = "DrawGanttButton"
-    ws.Rows(1).RowHeight = 24
+    For Each b In ws.Buttons
+        b.Placement = xlFreeFloating     ' 行の高さ・列幅を変えてもボタンを動かさない
+    Next b
 
     FreezeAt ws, R_ROW0, 3
 End Sub
