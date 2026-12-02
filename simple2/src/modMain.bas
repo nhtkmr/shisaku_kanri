@@ -285,6 +285,8 @@ Public Function CheckAll(Optional ByVal silent As Boolean = True) As Long
         End With
         If msg <> "" Then nIssue = nIssue + 1
     Next i
+    ' 最後のデータ行より下のエラー欄（消した行に残った文字・塗り）を消す
+    ClearErrCells ws, R_ROW0 + gN, ws.UsedRange.Row + ws.UsedRange.Rows.Count - 1
 
     ' 設定シートの停止期間のエラー列
     With ThisWorkbook.Worksheets(SH_SET)
@@ -407,6 +409,8 @@ Public Sub OnSheetChange(ByVal ws As Worksheet, ByVal Target As Range)
                 If r2 >= r1 Then RecalcEnds ws, r1, r2
             Next ar
         End If
+        ' 入力欄を消して空になった行は、エラー欄も消す（Delete キーでは塗りが残るため）
+        ClearBlankRowErrs ws, Target
         ' No・終了の列だけを手で書き換えたときは、自動であることを知らせる
         If Target.Columns.Count = 1 And Target.Row >= R_ROW0 Then
             If Target.Column = C_END Then
@@ -421,6 +425,38 @@ Public Sub OnSheetChange(ByVal ws As Worksheet, ByVal Target As Range)
         gSpeed = 0
         DrawGantt True
     End Select
+End Sub
+
+' r1〜r2 行のエラー欄を消す（文字・塗り・文字色）
+Private Sub ClearErrCells(ByVal ws As Worksheet, ByVal r1 As Long, ByVal r2 As Long)
+    Dim ev As Boolean
+    If r1 < R_ROW0 Then r1 = R_ROW0
+    If r2 < r1 Then Exit Sub
+    ev = Application.EnableEvents
+    Application.EnableEvents = False
+    With ws.Range(ws.Cells(r1, C_CHECK), ws.Cells(r2, C_CHECK))
+        .ClearContents
+        .Interior.Pattern = xlNone
+        .Font.Color = RGB(0, 0, 0)
+    End With
+    Application.EnableEvents = ev
+End Sub
+
+' 書き換えた範囲の行のうち、入力欄（品番〜開始）が全部空になった行のエラー欄を消す
+Private Sub ClearBlankRowErrs(ByVal ws As Worksheet, ByVal Target As Range)
+    Dim ar As Range, r As Long, r1 As Long, r2 As Long, lastR As Long
+    lastR = ws.UsedRange.Row + ws.UsedRange.Rows.Count - 1
+    For Each ar In Target.Areas
+        r1 = MaxL(ar.Row, R_ROW0)
+        r2 = MinL(ar.Row + ar.Rows.Count - 1, lastR)
+        For r = r1 To r2
+            If Application.WorksheetFunction.CountA(ws.Range(ws.Cells(r, C_PART), ws.Cells(r, C_START))) = 0 Then
+                If NzStr(ws.Cells(r, C_CHECK).Value) <> "" Or ws.Cells(r, C_CHECK).Interior.ColorIndex <> xlColorIndexNone Then
+                    ClearErrCells ws, r, r
+                End If
+            End If
+        Next r
+    Next ar
 End Sub
 
 ' r1〜r2 行の No を振り直す（品番のある行 = 行番号 − 見出しの行数）
