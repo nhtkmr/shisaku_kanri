@@ -1,0 +1,917 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>試作日程（金属加工）</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+/* オフラインで使うので外部フォント・ライブラリは使わない */
+:root{
+  --bg:#f4f5f7; --surface:#fff; --fg:#1d232b; --muted:#5d6876; --line:#d6dbe2;
+  --head:#44546a; --accent:#2f5f8a; --input:#fff6d6; --off:#e6e6e6; --hol:#fce4d6;
+  --ng:#c62828; --ng-soft:#ffc7ce; --warn-soft:#ffeb9c; --warn:#9c5700;
+  --sec-line:#eaf2fa; --sec-solo:#fdf0e6;
+  --f:"Yu Gothic UI","Meiryo UI","Meiryo",system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--fg);font-family:var(--f);font-size:13px;display:flex;flex-direction:column}
+button{font:inherit;cursor:pointer;border:1px solid #b7bec8;background:#fff;border-radius:4px;padding:3px 10px}
+button:hover{background:#eef2f6}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.primary:hover{background:#244b6e}
+button:disabled{opacity:.45;cursor:default}
+input,select,textarea{font:inherit}
+
+/* 上の帯 */
+header{background:var(--head);color:#fff;display:flex;align-items:center;gap:14px;padding:6px 12px;flex-wrap:wrap}
+header h1{font-size:15px;margin:0;font-weight:700;white-space:nowrap}
+/* タブ：見出しの下に独立した帯。押せるボタンに見えるように */
+.tabs{display:flex;gap:4px;padding:8px 12px 0;background:#e3e8ee;border-bottom:2px solid var(--accent)}
+.tabs button{font-size:14px;padding:7px 22px 6px;border:1px solid #b7bec8;border-bottom:none;border-radius:6px 6px 0 0;background:#f4f6f8;color:#3c4652;margin-bottom:0;display:flex;flex-direction:column;align-items:center;line-height:1.25}
+.tabs button small{font-size:11px;color:var(--muted);font-weight:400}
+.tabs button:hover{background:#fff;color:var(--fg)}
+.tabs button.on{background:var(--accent);color:#fff;font-weight:700;border-color:var(--accent);cursor:default}
+.tabs button.on small{color:#dbe7f2}
+.status{margin-left:auto;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.badge{font-size:12px;padding:2px 8px;border-radius:10px;background:#dfe6ee;color:#1d232b;white-space:nowrap}
+.badge.edit{background:#ffe08a}
+.badge.dirty{background:#ffb4b4}
+.saved{font-size:12px;color:#dfe6ee;white-space:nowrap}
+header button{padding:3px 12px}
+
+#banner{display:none;padding:6px 12px;font-size:12.5px}
+#banner.show{display:block}
+#banner .e{color:var(--ng);font-weight:700}
+#banner .i{color:var(--muted)}
+
+main{flex:1;overflow:auto;padding:10px 12px}
+section.tab{display:none}
+section.tab.on{display:block}
+.bar-tools{display:flex;align-items:center;gap:8px;margin:0 0 8px;flex-wrap:wrap}
+.bar-tools .note{color:var(--muted);font-size:12px}
+
+/* 予定の表 */
+table.grid{border-collapse:collapse;background:var(--surface)}
+table.grid th{background:var(--head);color:#fff;font-weight:700;padding:4px 6px;position:sticky;top:0;z-index:2;white-space:nowrap}
+table.grid td{border:1px solid var(--line);padding:0;height:26px}
+table.grid td.c{text-align:center}
+table.grid td.no{text-align:center;background:#f2f2f2;width:36px;padding:0 4px}
+table.grid td.end{background:#f2f2f2;color:#0046aa;padding:0 6px;white-space:nowrap}
+table.grid td.err{padding:0 6px;min-width:220px;font-size:12px}
+table.grid td.err.ng{background:var(--ng-soft);color:#9c0006}
+table.grid td.err.warn{background:var(--warn-soft);color:var(--warn)}
+table.grid input[type=text],table.grid input[type=number],table.grid input[type=date],table.grid input[type=datetime-local],table.grid select{
+  border:none;background:var(--input);width:100%;height:25px;padding:0 4px}
+table.grid input:disabled,table.grid select:disabled{background:transparent;color:var(--fg);opacity:1}
+table.grid tr.done td{background:#d9d9d9 !important;color:#808080}
+table.grid tr.done input,table.grid tr.done select{background:transparent;color:#808080}
+table.grid tr.flash td{animation:flash 1.6s}
+@keyframes flash{0%,40%{box-shadow:inset 0 0 0 2px #ff9800}100%{box-shadow:none}}
+.del{border:none;background:transparent;color:#999;padding:0 6px}
+.del:hover{color:var(--ng);background:transparent}
+
+/* ガント */
+.gwrap{background:var(--surface);border:1px solid var(--line);overflow:auto;max-height:calc(100vh - 150px);position:relative;user-select:none}
+.grow{display:flex;min-height:22px;border-bottom:1px solid #e3e3e3}
+.glabel{flex:0 0 170px;position:sticky;left:0;z-index:3;background:var(--surface);border-right:1px solid #999;padding:0 6px;display:flex;align-items:center;font-size:12.5px;white-space:nowrap;overflow:hidden}
+.gtrack{position:relative;flex:0 0 auto;height:22px}
+.ghead{position:sticky;top:0;z-index:5;background:var(--surface)}
+.ghead .grow{border-bottom:1px solid #bbb}
+.ghead .gtrack{height:20px}
+.ghead .glabel{font-weight:700;z-index:6}
+.dayl{position:absolute;top:0;height:20px;font-weight:700;font-size:12px;text-align:center;overflow:hidden;white-space:nowrap;border-left:1px solid #888;line-height:20px}
+.dayl.hol{background:var(--hol)}
+.hrl{position:absolute;top:0;height:20px;font-size:9px;text-align:center;color:#555;line-height:20px;background:#f2f2f2;overflow:hidden}
+.gsec .glabel,.gsec .gtrack{font-weight:700;color:#404040;height:20px}
+.gsec{min-height:20px}
+.gap{height:8px;border-bottom:none}
+.off{position:absolute;top:0;bottom:0;background:var(--off)}
+.vline{position:absolute;top:0;bottom:0;border-left:1px solid #888}
+.nowl{position:absolute;top:0;bottom:0;border-left:2px solid red;z-index:4;pointer-events:none}
+.stop{position:absolute;top:0;bottom:0;background:repeating-linear-gradient(-45deg,#d9d9d9 0 4px,#9a9a9a 4px 5px);font-size:10px;color:#333;padding-left:2px;white-space:nowrap;overflow:hidden;line-height:22px}
+.barx{position:absolute;top:2px;bottom:2px;border-radius:3px;font-size:10.5px;line-height:18px;padding:0 3px;white-space:nowrap;overflow:hidden;cursor:pointer;z-index:2;box-shadow:0 0 0 1px rgba(0,0,0,.15) inset}
+.edit .barx{cursor:grab}
+.barx.drag{opacity:.85;z-index:6;cursor:grabbing;outline:2px dashed #333}
+.red{position:absolute;top:2px;bottom:2px;background:#ff0000;color:#fff;font-weight:700;font-size:10px;line-height:18px;padding-left:2px;z-index:3;pointer-events:none;white-space:nowrap;overflow:hidden}
+#dragtip{position:fixed;display:none;background:#222;color:#fff;font-size:12px;padding:2px 8px;border-radius:4px;pointer-events:none;z-index:50}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:6px}
+.legend i{display:inline-block;width:14px;height:10px;margin-right:4px;vertical-align:-1px;border:1px solid #aaa}
+
+/* 設定 */
+.setgrid{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start}
+.setbox{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:10px}
+.setbox h3{margin:0 0 6px;font-size:13.5px}
+.setbox .hint{color:var(--muted);font-size:11.5px;margin:4px 0 0;max-width:420px}
+.clr{display:inline-flex;align-items:center;gap:2px;padding:0 4px}
+.clr input{width:28px;height:20px;padding:0;border:1px solid #999}
+.clr input.none{opacity:.35}
+.clr small{color:var(--muted);font-size:10.5px}
+textarea.hol{width:170px;height:180px;background:var(--input);border:1px solid var(--line)}
+td.smsg{padding:0 6px;font-size:12px;color:#9c0006}
+td.smsg.ng{background:var(--ng-soft)}
+</style>
+</head>
+<body>
+<header>
+  <h1>試作日程（金属加工）</h1>
+  <div class="status">
+    <span id="mode" class="badge">見るだけ</span>
+    <span id="dirty" class="badge dirty" style="display:none">保存していない変更あり</span>
+    <span id="saved" class="saved"></span>
+    <button id="btnEdit" class="primary">編集する</button>
+    <button id="btnSave" style="display:none" class="primary">保存</button>
+    <button id="btnEnd" style="display:none">編集を終わる</button>
+    <button id="btnReload" title="共有フォルダの最新の内容を読み直す">読み直す</button>
+  </div>
+</header>
+<nav class="tabs">
+  <button data-tab="plan" class="on">予定<small>一覧・入力</small></button>
+  <button data-tab="gantt">設備<small>予定表（ガント）</small></button>
+  <button data-tab="set">設定<small>ライン・設備・休日など</small></button>
+</nav>
+<div id="banner"></div>
+
+<main>
+  <section class="tab on" id="tab-plan">
+    <div class="bar-tools">
+      <button id="btnAdd" disabled>行を追加</button>
+      <label><input type="checkbox" id="hideDone"> 完了を隠す</label>
+      <span class="note">入力するとすぐ確認します（エラー列）。完了にした行は確認しません。開始は1時間単位。</span>
+    </div>
+    <table class="grid" id="planTable">
+      <thead><tr><th>No</th><th>区分</th><th>品番・件名</th><th>工程・内容</th><th>設備/ライン</th><th>時間(h)</th><th>納期</th><th>開始</th><th>終了(自動)</th><th>完了</th><th>エラー</th><th></th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </section>
+
+  <section class="tab" id="tab-gantt">
+    <div class="bar-tools">
+      <label>表示開始日 <input type="date" id="vStart"></label>
+      <label>日数 <input type="number" id="vDays" min="1" max="31" value="7" style="width:50px"></label>
+      <button id="vPrev">← 前週</button><button id="vToday">今日</button><button id="vNext">次週 →</button>
+      <span class="note">帯をクリックすると予定の行へ。編集中は帯を左右にドラッグすると開始が1時間単位で動きます。</span>
+    </div>
+    <div class="gwrap" id="gwrap"></div>
+    <div class="legend">
+      <span><i style="background:var(--off)"></i>稼働時間外（夜・休）</span>
+      <span><i style="background:repeating-linear-gradient(-45deg,#d9d9d9 0 3px,#9a9a9a 3px 4px)"></i>停止期間</span>
+      <span><i style="background:#ff0000"></i>重なり・停止中の予約</span>
+      <span><i style="background:#c0c0c0"></i>完了（「済」）</span>
+      <span>帯の色＝区分の色 → 設備の色 → ラインの色（どれもなければ自動）。ラインの予約はラインの全設備の行に出ます</span>
+    </div>
+  </section>
+
+  <section class="tab" id="tab-set">
+    <div class="setgrid" id="setArea"></div>
+  </section>
+</main>
+<div id="dragtip"></div>
+
+<script>
+'use strict';
+/* ==========================================================
+   試作日程（金属加工）HTML 版
+   - 共有フォルダに このファイル と data\data.js を置く
+   - 見る人：開くだけ（data.js を <script> で読む）
+   - 編集する人：［編集する］で data フォルダを選ぶ（Edge/Chrome の File System Access API）
+     lock.json で編集中の人を知らせ、保存の前に data.js を読み直して上書きを防ぐ
+   確認のロジックは kakou/src/modMain.bas と同じ
+   ========================================================== */
+
+const EPS = 30 * 1000;                 // 終了と次の開始がぴったりなら重なりにしない（30秒）
+const HOUR = 3600 * 1000;
+const LOCK_MIN = 30;                   // ロックの有効時間（分）。これより古いロックは無視
+const BEAT_MIN = 5;                    // 編集中にロックの時刻を書き直す間隔（分）
+const BACKUP_KEEP = 20;
+const W_HOUR = 22, W_NIGHT = 12, W_HOL = 40;   // ガントの列の幅
+const PALETTE = ['#5b9bd5','#ed7d31','#70ad47','#ffc000','#8e69b8','#46aaaa','#be8250','#e682aa','#5a78be','#a0aa3c'];
+const WD = '日月火水木金土';
+
+let D = null;                 // データ（data.js の中身）
+let loadedSavedAt = null;     // 読み込んだときの savedAt（上書き防止）
+let source = 'none';          // 'file' = data.js から / 'none' = サンプル
+let mode = 'view';            // 'view' | 'edit' | 'edit-local'
+let dirty = false;
+let dirHandle = null;
+let beatTimer = null;
+let me = lsGet('shisaku_user') || '';
+let R = null;                 // 確認の結果（compute）
+let G = null;                 // ガントの列
+const view = { start: '', days: 7 };
+
+/* ---------- 小物 ---------- */
+function lsGet(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
+function lsSet(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
+const pad = n => String(n).padStart(2,'0');
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $ = s => document.querySelector(s);
+function parseDT(s){
+  if(!s) return null;
+  const m = /^(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})(?:[T ](\d{1,2}):(\d{2}))?/.exec(String(s).trim());
+  if(!m) return null;
+  const t = new Date(+m[1], +m[2]-1, +m[3], +(m[4]||0), +(m[5]||0)).getTime();
+  return isNaN(t) ? null : t;
+}
+function toDTL(ms){ const d=new Date(ms); return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`; }
+function toDate(ms){ const d=new Date(ms); return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`; }
+function fmtDT(ms){ const d=new Date(ms); return `${d.getMonth()+1}/${d.getDate()}(${WD[d.getDay()]}) ${d.getHours()}:${pad(d.getMinutes())}`; }
+function fmtD(ms){ const d=new Date(ms); return `${d.getMonth()+1}/${d.getDate()}(${WD[d.getDay()]})`; }
+function dayStart(ms, add=0){ const d=new Date(ms); return new Date(d.getFullYear(), d.getMonth(), d.getDate()+add).getTime(); }
+function snapHour(ms){ const d=new Date(ms); d.setMinutes(d.getMinutes()+30,0,0); d.setMinutes(0); return d.getTime(); }
+function textColor(hex){
+  const m=/^#?([0-9a-f]{6})$/i.exec(hex||''); if(!m) return '#000';
+  const n=parseInt(m[1],16), r=n>>16, g=(n>>8)&255, b=n&255;
+  return (0.299*r+0.587*g+0.114*b) > 150 ? '#1d232b' : '#fff';
+}
+function trim(s){ return String(s ?? '').trim(); }
+
+/* ---------- データ ---------- */
+function normalize(d){
+  d = d || {};
+  const s = d.settings = d.settings || {};
+  for(const k of ['lines','equipment','kinds','holidays','stops']) if(!Array.isArray(s[k])) s[k] = [];
+  s.work = Object.assign({start:8, end:17, weekendOff:true, compress:true}, s.work || {});
+  if(!Array.isArray(d.rows)) d.rows = [];
+  return d;
+}
+function parseDataJs(text){
+  const i = text.indexOf('{'), j = text.lastIndexOf('}');
+  if(i < 0 || j < i) return null;
+  try{ return JSON.parse(text.slice(i, j+1)); }catch(e){ return null; }
+}
+function serialize(d){
+  return '// 試作日程（金属加工）のデータ。HTML から保存されます（手で直すときは JSON の形を崩さないように）\n'
+       + 'window.SCHEDULE_DATA = ' + JSON.stringify(d, null, 1) + ';\n';
+}
+// data.js がないときのサンプル（kakou のサンプルと同じ内容。日付は今日から数える）
+function sampleData(){
+  const t = dayStart(Date.now());
+  const nw = ms => { let d = dayStart(ms, 1); while([0,6].includes(new Date(d).getDay())) d = dayStart(d, 1); return d; };
+  const d0 = nw(t), d1 = nw(d0), d3 = nw(nw(nw(t))), d4 = nw(d3);
+  const at = (d,h) => toDTL(d + h*HOUR), day = (d,n) => toDate(dayStart(d,n));
+  const y = new Date(t).getFullYear();
+  return normalize({
+    savedAt: null, savedBy: '',
+    settings: {
+      lines: [{name:'Aライン', memo:'プレス〜洗浄', color:'#5b9bd5'}, {name:'Bライン', memo:'プレス〜溶接', color:'#70ad47'}],
+      equipment: [
+        {name:'プレス1', line:'Aライン', memo:'200t', color:''}, {name:'切削1', line:'Aライン', memo:'MC', color:''},
+        {name:'洗浄1', line:'Aライン', memo:'', color:''}, {name:'プレス2', line:'Bライン', memo:'300t', color:''},
+        {name:'溶接1', line:'Bライン', memo:'ロボット', color:''}, {name:'測定機', line:'', memo:'三次元測定', color:'#ed7d31'}],
+      kinds: [{name:'試作', color:''}, {name:'改造', color:'#8e69b8'}, {name:'その他', color:''}],
+      work: {start:8, end:17, weekendOff:true, compress:true},
+      holidays: [`${y}-12-29`,`${y}-12-30`,`${y}-12-31`,`${y+1}-01-01`,`${y+1}-01-02`,`${y+1}-01-03`],
+      stops: [{target:'切削1', start:at(d3,8), end:at(d3,17), reason:'メンテ'},
+              {target:'Bライン', start:at(d4,8), end:at(d4,12), reason:'段取り替え'}]
+    },
+    rows: [
+      {kind:'試作', part:'P-101', proc:'初回試作', target:'Aライン', hours:6, due:day(d0,5), start:at(d0,8), done:false},
+      {kind:'試作', part:'P-201', proc:'初回試作', target:'Bライン', hours:8, due:day(d0,5), start:at(d0,8), done:false},
+      {kind:'その他', part:'P-101', proc:'寸法測定', target:'測定機', hours:2, due:day(d0,5), start:at(d0,15), done:false},
+      {kind:'試作', part:'P-102', proc:'単品加工', target:'切削1', hours:3, due:day(d0,6), start:at(d0,10), done:false},
+      {kind:'試作', part:'P-102', proc:'2回目試作', target:'Aライン', hours:6, due:day(d0,7), start:at(d1,8), done:false},
+      {kind:'その他', part:'P-201', proc:'寸法測定', target:'測定機', hours:2, due:day(d0,6), start:at(d1,9), done:false},
+      {kind:'改造', part:'溶接1 治具改造', proc:'治具の作り直し', target:'溶接1', hours:4, due:day(d0,6), start:at(d1,13), done:false},
+      {kind:'試作', part:'P-103', proc:'初回試作', target:'Aライン', hours:5, due:day(d0,8), start:'', done:false}
+    ]
+  });
+}
+function emptyRow(){ return {kind:'', part:'', proc:'', target:'', hours:'', due:'', start:'', done:false}; }
+
+/* ==========================================================
+   確認（kakou/src/modMain.bas の CheckAll と同じ考え方）
+   ========================================================== */
+function compute(){
+  const S = D.settings, err = [];
+  const lineIdx = new Map();
+  S.lines.forEach((l,i) => { const n = trim(l.name); if(n && !lineIdx.has(n)) lineIdx.set(n, i); });
+  const eqIdx = new Map(), eqLine = new Map(), lineN = new Map();
+  S.equipment.forEach((e,i) => {
+    const n = trim(e.name); if(!n) return;
+    if(lineIdx.has(n)) err.push(`「${n}」がライン名にも設備名にもあります。別の名前にしてください。`);
+    if(eqIdx.has(n)){ err.push(`設備「${n}」が2回登録されています。`); return; }
+    eqIdx.set(n, i);
+    const ln = trim(e.line);
+    if(!ln) eqLine.set(i, -1);
+    else if(lineIdx.has(ln)){ eqLine.set(i, lineIdx.get(ln)); lineN.set(lineIdx.get(ln), (lineN.get(lineIdx.get(ln))||0) + 1); }
+    else { eqLine.set(i, -1); err.push(`設備「${n}」のライン「${ln}」がライン表にありません（単独の設備として扱います）。`); }
+  });
+  const kindIdx = new Map();
+  S.kinds.forEach((k,i) => { const n = trim(k.name); if(n && !kindIdx.has(n)) kindIdx.set(n, i); });
+
+  const ws = +S.work.start, we = Math.min(+S.work.end, 24);
+  if(!(ws >= 0 && we > ws)) err.push('稼働時間の始業・終業を確認してください（始業 < 終業）。');
+  const hol = new Set();
+  S.holidays.forEach(h => { const t = parseDT(h); if(t != null) hol.add(toDate(t)); });
+  const isWork = ms => {
+    const d = new Date(ms), h = d.getHours();
+    if(S.work.weekendOff && (d.getDay() === 0 || d.getDay() === 6)) return false;
+    if(hol.has(toDate(ms))) return false;
+    return h >= ws && h < we;
+  };
+  const target = name => {
+    const n = trim(name);
+    if(!n) return {tl:-1, te:-1, bad:false, empty:true};
+    if(lineIdx.has(n)) return {tl:lineIdx.get(n), te:-1, bad:false};
+    if(eqIdx.has(n)) return {tl:-1, te:eqIdx.get(n), bad:false};
+    return {tl:-1, te:-1, bad:true};
+  };
+
+  // 停止期間
+  const stops = [], stopMsg = [];
+  S.stops.forEach((st, i) => {
+    const n = trim(st.target), s = parseDT(st.start), e = parseDT(st.end);
+    let msg = '';
+    if(!n && !st.start && !st.end) msg = '';
+    else if(!n) msg = '対象が空欄';
+    else if(!lineIdx.has(n) && !eqIdx.has(n)) msg = '対象が未登録';
+    else if(s == null || e == null) msg = '開始・終了を日時で';
+    else if(e <= s) msg = '終了が開始より前';
+    else stops.push(Object.assign(target(n), {s, e, why: trim(st.reason)}));
+    stopMsg[i] = msg;
+  });
+
+  // 予定の各行
+  const rows = D.rows.map((r, i) => {
+    const t = target(r.target);
+    const k = trim(r.kind);
+    const hours = Number(r.hours) || 0;
+    const sd = parseDT(r.start);
+    const o = Object.assign(t, {
+      i, no: i + 1, kind: k, kindIdx: k ? (kindIdx.has(k) ? kindIdx.get(k) : -2) : -1,
+      hours, sd: null, ed: null, done: !!r.done,
+      blank: !k && !trim(r.part) && !trim(r.target) && !trim(r.hours) && !trim(r.start), msgs: []
+    });
+    if(!o.blank && hours > 0 && sd != null){ o.sd = sd; o.ed = sd + hours * HOUR; }
+    return o;
+  });
+  const uses = (o, e) => o.te >= 0 ? o.te === e : (o.tl >= 0 ? eqLine.get(e) === o.tl : false);
+  const stopUses = (st, e) => st.te >= 0 ? st.te === e : (st.tl >= 0 ? eqLine.get(e) === st.tl : false);
+  const eqs = [...eqIdx.values()];
+  const shares = (a, b) => eqs.some(e => uses(a, e) && uses(b, e));
+  const stopHits = (o, st) => eqs.some(e => uses(o, e) && stopUses(st, e));
+  const overlap = (a, b) => a.sd != null && b.sd != null && a.sd < b.ed - EPS && b.sd < a.ed - EPS;
+  const stopOverlap = (o, st) => o.sd != null && o.sd < st.e - EPS && st.s < o.ed - EPS;
+  const add = (o, m) => { if(!o.msgs.includes(m)) o.msgs.push(m); };
+
+  rows.forEach(o => {
+    if(o.blank || o.done) return;
+    const r = D.rows[o.i];
+    if(!trim(r.target) || o.hours <= 0) add(o, '入力不足');
+    if(o.bad) add(o, '設備・ラインが未登録');
+    if(o.kindIdx === -2) add(o, '区分が未登録');
+    if(o.tl >= 0 && !lineN.get(o.tl)) add(o, 'ラインに設備がない');
+    if(o.sd == null){
+      if(!trim(r.start)) add(o, '開始未入力');
+      else if(parseDT(r.start) == null) add(o, '開始が日時でない');
+      return;
+    }
+    if(!isWork(o.sd)) add(o, '時間外');
+    stops.forEach(st => { if(stopOverlap(o, st) && stopHits(o, st)) add(o, st.why ? `停止中(${st.why})` : '停止中'); });
+    rows.forEach(q => { if(q !== o && overlap(o, q) && shares(o, q)) add(o, `重複(No.${q.no})`); });
+    const due = parseDT(r.due);
+    if(due != null && o.ed > dayStart(due, 1) + EPS) add(o, '納期遅れ');
+  });
+
+  R = { err, lineIdx, eqIdx, eqLine, lineN, kindIdx, rows, stops, stopMsg, isWork, uses, stopUses, overlap, stopOverlap,
+        nIssue: rows.filter(o => o.msgs.length).length };
+}
+
+function barColor(o){
+  if(o.done) return '#c0c0c0';
+  const S = D.settings;
+  if(o.kindIdx >= 0 && S.kinds[o.kindIdx].color) return S.kinds[o.kindIdx].color;
+  if(o.te >= 0){
+    if(S.equipment[o.te].color) return S.equipment[o.te].color;
+    const l = R.eqLine.get(o.te); if(l >= 0 && S.lines[l].color) return S.lines[l].color;
+  } else if(o.tl >= 0 && S.lines[o.tl].color) return S.lines[o.tl].color;
+  return PALETTE[o.i % PALETTE.length];
+}
+
+/* ==========================================================
+   画面：予定
+   ========================================================== */
+const editable = () => mode !== 'view';
+function optionList(names, cur){
+  const list = names.slice();
+  if(cur && !list.includes(cur)) list.push(cur);
+  return '<option value=""></option>' + list.map(n => `<option${n === cur ? ' selected' : ''}>${esc(n)}</option>`).join('');
+}
+function targetNames(){
+  const S = D.settings;
+  return [...S.lines.map(l => trim(l.name)), ...S.equipment.map(e => trim(e.name))].filter((n,i,a) => n && a.indexOf(n) === i);
+}
+function renderPlan(){
+  const dis = editable() ? '' : ' disabled';
+  const kinds = D.settings.kinds.map(k => trim(k.name)).filter(Boolean);
+  const tgts = targetNames();
+  $('#planTable tbody').innerHTML = D.rows.map((r, i) => `
+    <tr data-i="${i}">
+      <td class="no"></td>
+      <td><select data-k="kind"${dis}>${optionList(kinds, r.kind)}</select></td>
+      <td><input type="text" data-k="part" value="${esc(r.part)}"${dis} style="width:140px"></td>
+      <td><input type="text" data-k="proc" value="${esc(r.proc)}"${dis} style="width:110px"></td>
+      <td><select data-k="target"${dis}>${optionList(tgts, r.target)}</select></td>
+      <td><input type="number" data-k="hours" value="${esc(r.hours)}" min="0" step="0.5"${dis} style="width:56px;text-align:center"></td>
+      <td><input type="date" data-k="due" value="${esc(r.due)}"${dis}></td>
+      <td><input type="datetime-local" data-k="start" step="3600" value="${esc(r.start)}"${dis}></td>
+      <td class="end"></td>
+      <td class="c"><input type="checkbox" data-k="done"${r.done ? ' checked' : ''}${dis}></td>
+      <td class="err"></td>
+      <td>${editable() ? '<button class="del" title="この行を削除">×</button>' : ''}</td>
+    </tr>`).join('');
+  $('#btnAdd').disabled = !editable();
+  updatePlanDyn();
+}
+function updatePlanDyn(){
+  const hide = $('#hideDone').checked;
+  document.querySelectorAll('#planTable tbody tr').forEach(tr => {
+    const o = R.rows[+tr.dataset.i];
+    tr.querySelector('.no').textContent = o.blank ? '' : o.no;
+    tr.querySelector('.end').textContent = o.ed != null ? fmtDT(o.ed) : '';
+    const td = tr.querySelector('.err');
+    td.textContent = o.msgs.join('・');
+    td.className = 'err' + (!o.msgs.length ? '' : (o.msgs.length === 1 && o.msgs[0] === '開始未入力' ? ' warn' : ' ng'));
+    tr.classList.toggle('done', o.done);
+    tr.style.display = hide && o.done ? 'none' : '';
+  });
+  updateBanner();
+}
+$('#planTable tbody').addEventListener('change', e => {
+  const el = e.target, k = el.dataset.k; if(!k) return;
+  const i = +el.closest('tr').dataset.i;
+  let v = el.type === 'checkbox' ? el.checked : el.value;
+  if(k === 'hours') v = v === '' ? '' : Number(v);
+  if(k === 'start' && v){ const t = parseDT(v); if(t != null){ v = toDTL(snapHour(t)); el.value = v; } }
+  D.rows[i][k] = v;
+  changed();
+  updatePlanDyn();
+});
+$('#planTable tbody').addEventListener('click', e => {
+  if(!e.target.classList.contains('del')) return;
+  const i = +e.target.closest('tr').dataset.i, r = D.rows[i];
+  if((trim(r.part) || trim(r.start)) && !confirm(`No.${i+1}「${r.part || ''}」を削除しますか？`)) return;
+  D.rows.splice(i, 1);
+  changed(); renderPlan();
+});
+$('#btnAdd').onclick = () => {
+  D.rows.push(emptyRow()); changed(); renderPlan();
+  const tr = $('#planTable tbody').lastElementChild; tr.scrollIntoView({block:'center'}); tr.querySelector('select').focus();
+};
+$('#hideDone').onchange = updatePlanDyn;
+function gotoRow(i){
+  showTab('plan');
+  const tr = document.querySelector(`#planTable tbody tr[data-i="${i}"]`); if(!tr) return;
+  tr.style.display = '';
+  tr.scrollIntoView({block:'center'});
+  tr.classList.remove('flash'); void tr.offsetWidth; tr.classList.add('flash');
+}
+
+/* ==========================================================
+   画面：設備（ガント）
+   ========================================================== */
+function viewStart(){ const t = parseDT(view.start); return t != null ? dayStart(t) : dayStart(Date.now(), -1); }
+function buildCols(d0, days){
+  const cols = []; let x = 0; const compress = D.settings.work.compress;
+  for(let i = 0; i < days; i++){
+    const ds = dayStart(d0, i);
+    let dayHas = false; for(let h = 0; h < 24; h++) if(R.isWork(ds + h*HOUR)) dayHas = true;
+    for(let h = 0; h < 24; h++){
+      const s = new Date(new Date(ds).getFullYear(), new Date(ds).getMonth(), new Date(ds).getDate(), h).getTime(), e = s + HOUR;
+      const work = R.isWork(s);
+      if(!compress || work){ cols.push({s, e, x, w:W_HOUR, hour:h, work, day:i}); x += W_HOUR; }
+      else {
+        const last = cols[cols.length - 1];
+        if(last && last.hour < 0 && last.day === i) last.e = e;
+        else { const w = dayHas ? W_NIGHT : W_HOL; cols.push({s, e, x, w, hour:-1, work:false, day:i, label: dayHas ? '夜' : '休'}); x += w; }
+      }
+    }
+  }
+  return {cols, total:x, d0, days};
+}
+function xOf(ms){
+  const c = G.cols;
+  if(ms <= c[0].s) return 0;
+  if(ms >= c[c.length-1].e) return G.total;
+  let lo = 0, hi = c.length - 1;
+  while(lo < hi){ const m = (lo + hi + 1) >> 1; if(c[m].s <= ms) lo = m; else hi = m - 1; }
+  const k = c[lo]; return k.x + k.w * (ms - k.s) / (k.e - k.s);
+}
+function msOf(x){
+  const c = G.cols;
+  if(x <= 0) return c[0].s;
+  if(x >= G.total) return c[c.length-1].e;
+  const k = c.find(k => x >= k.x && x < k.x + k.w) || c[c.length-1];
+  return k.s + (x - k.x) / k.w * (k.e - k.s);
+}
+function span(a, b){ const l = xOf(a), r = xOf(b); return r <= l ? null : {l, w: Math.max(r - l, 3)}; }
+
+function renderGantt(){
+  const days = Math.max(1, Math.min(31, Number(view.days) || 7));
+  G = buildCols(viewStart(), days);
+  const S = D.settings, W = G.total;
+  // 背景（稼働時間外・日の区切り）は全部の行で同じ
+  let bg = '';
+  G.cols.forEach(c => { if(!c.work) bg += `<div class="off" style="left:${c.x}px;width:${c.w}px"></div>`; });
+  for(let i = 0; i < days; i++) bg += `<div class="vline" style="left:${xOf(dayStart(G.d0, i))}px"></div>`;
+  const now = Date.now(); const nowX = now >= G.cols[0].s && now < G.cols[G.cols.length-1].e ? `<div class="nowl" style="left:${xOf(now)}px"></div>` : '';
+
+  // 見出し
+  let dayH = '', hrH = '';
+  for(let i = 0; i < days; i++){
+    const a = xOf(dayStart(G.d0, i)), b = xOf(dayStart(G.d0, i+1));
+    const hol = !G.cols.some(c => c.day === i && c.work);
+    dayH += `<div class="dayl${hol ? ' hol' : ''}" style="left:${a}px;width:${b-a}px">${fmtD(dayStart(G.d0, i))}</div>`;
+  }
+  G.cols.forEach(c => { hrH += `<div class="hrl" style="left:${c.x}px;width:${c.w}px">${c.hour >= 0 ? c.hour : c.label}</div>`; });
+  let html = `<div class="ghead">
+    <div class="grow"><div class="glabel">ライン / 設備</div><div class="gtrack" style="width:${W}px">${dayH}</div></div>
+    <div class="grow"><div class="glabel" style="font-weight:400;font-size:11px;color:#666">（数字＝時）</div><div class="gtrack" style="width:${W}px">${hrH}</div></div>
+  </div>`;
+
+  // 設備の行の並び（ラインごと → 単独）
+  const groups = [];
+  S.lines.forEach((l, li) => { if(trim(l.name) && R.lineIdx.get(trim(l.name)) === li) groups.push({title: trim(l.name), li, color:'var(--sec-line)'}); });
+  groups.push({title:'単独の設備', li:-1, color:'var(--sec-solo)'});
+  const eqOf = li => [...R.eqIdx.values()].filter(e => R.eqLine.get(e) === li);
+  let first = true;
+  groups.forEach(g => {
+    const list = eqOf(g.li);
+    if(g.li < 0 && !list.length) return;
+    if(!first) html += `<div class="grow gap"></div>`;
+    first = false;
+    html += `<div class="grow gsec"><div class="glabel" style="background:${g.color}">■ ${esc(g.title)}（${list.length}台）</div><div class="gtrack" style="width:${W}px;background:${g.color};height:20px"></div></div>`;
+    list.forEach(e => { html += `<div class="grow"><div class="glabel" title="${esc(S.equipment[e].memo)}">${esc(trim(S.equipment[e].name))}</div><div class="gtrack" style="width:${W}px">${bg}${eqContent(e)}${nowX}</div></div>`; });
+  });
+  $('#gwrap').innerHTML = html;
+  $('#gwrap').classList.toggle('edit', editable());
+  $('#vStart').value = toDate(G.d0);
+  $('#vDays').value = days;
+}
+// 設備 e の行の中身（停止の斜線・帯・赤）
+function eqContent(e){
+  let h = '';
+  R.stops.forEach(st => {
+    if(!R.stopUses(st, e)) return;
+    const p = span(st.s, st.e); if(!p) return;
+    h += `<div class="stop" style="left:${p.l}px;width:${p.w}px" title="停止 ${fmtDT(st.s)}〜${fmtDT(st.e)} ${esc(st.why)}">${esc(st.why ? '停止：' + st.why : '停止')}</div>`;
+  });
+  R.rows.forEach(o => {
+    if(o.sd == null || !R.uses(o, e)) return;
+    const p = span(o.sd, o.ed); if(!p) return;
+    const r = D.rows[o.i];
+    let lbl = `${o.done ? '済 ' : ''}No.${o.no} ${o.kind ? o.kind + ' ' : ''}${trim(r.part)} ${trim(r.proc)}`;
+    if(o.tl >= 0) lbl += ` [${trim(D.settings.lines[o.tl].name)}]`;
+    const c = barColor(o);
+    h += `<div class="barx" data-i="${o.i}" style="left:${p.l}px;width:${p.w}px;background:${c};color:${textColor(c)}" title="${esc(lbl)}&#10;${fmtDT(o.sd)}〜${fmtDT(o.ed)}${o.msgs.length ? '&#10;' + esc(o.msgs.join('・')) : ''}">${esc(lbl)}</div>`;
+  });
+  // 重なり（同じ設備を使う2件の重なっている時間。完了どうしは除く）
+  R.rows.forEach((a, ai) => {
+    if(a.sd == null) return;
+    for(let bi = ai + 1; bi < R.rows.length; bi++){
+      const b = R.rows[bi];
+      if((a.done && b.done) || !R.overlap(a, b) || !R.uses(a, e) || !R.uses(b, e)) continue;
+      const p = span(Math.max(a.sd, b.sd), Math.min(a.ed, b.ed)); if(p) h += `<div class="red" style="left:${p.l}px;width:${p.w}px">重複!</div>`;
+    }
+  });
+  // 停止中に入っている予約（完了は除く）
+  R.rows.forEach(o => {
+    if(o.sd == null || o.done || !R.uses(o, e)) return;
+    R.stops.forEach(st => {
+      if(!R.stopUses(st, e) || !R.stopOverlap(o, st)) return;
+      const p = span(Math.max(o.sd, st.s), Math.min(o.ed, st.e)); if(p) h += `<div class="red" style="left:${p.l}px;width:${p.w}px">停止中!</div>`;
+    });
+  });
+  return h;
+}
+// 帯のクリック・ドラッグ
+let drag = null;
+$('#gwrap').addEventListener('mousedown', e => {
+  const b = e.target.closest('.barx'); if(!b || e.button !== 0) return;
+  const i = +b.dataset.i;
+  drag = { i, x0: e.clientX, orig: R.rows[i].sd, moved: false, els: [...document.querySelectorAll(`#gwrap .barx[data-i="${i}"]`)] };
+  drag.left0 = drag.els.map(el => parseFloat(el.style.left));
+  e.preventDefault();
+});
+document.addEventListener('mousemove', e => {
+  if(!drag) return;
+  const dx = e.clientX - drag.x0;
+  if(Math.abs(dx) > 3) drag.moved = true;
+  if(!drag.moved || !editable()) return;
+  const ms = snapHour(msOf(xOf(drag.orig) + dx));
+  drag.ms = ms;
+  const shift = xOf(ms) - xOf(drag.orig);
+  drag.els.forEach((el, k) => { el.style.left = (drag.left0[k] + shift) + 'px'; el.classList.add('drag'); });
+  const tip = $('#dragtip'); tip.style.display = 'block'; tip.style.left = (e.clientX + 12) + 'px'; tip.style.top = (e.clientY + 12) + 'px';
+  tip.textContent = `開始 ${fmtDT(ms)}`;
+});
+document.addEventListener('mouseup', () => {
+  if(!drag) return;
+  const d = drag; drag = null; $('#dragtip').style.display = 'none';
+  if(!d.moved){ gotoRow(d.i); return; }
+  if(!editable() || d.ms == null || d.ms === d.orig){ renderGantt(); return; }
+  D.rows[d.i].start = toDTL(d.ms);
+  changed(); renderGantt();
+});
+$('#vStart').onchange = e => { view.start = e.target.value; renderGantt(); };
+$('#vDays').onchange = e => { view.days = e.target.value; renderGantt(); };
+$('#vPrev').onclick = () => { view.start = toDate(dayStart(viewStart(), -7)); renderGantt(); };
+$('#vNext').onclick = () => { view.start = toDate(dayStart(viewStart(), 7)); renderGantt(); };
+$('#vToday').onclick = () => { view.start = ''; renderGantt(); };
+
+/* ==========================================================
+   画面：設定
+   ========================================================== */
+function colorCell(arr, i, c, dis){
+  return `<span class="clr"><input type="color" data-arr="${arr}" data-i="${i}" data-k="color" value="${c || '#ffffff'}" class="${c ? '' : 'none'}"${dis}>`
+       + (c ? (dis ? '' : `<button class="del" data-clear="${arr}" data-i="${i}" title="色をなくす（自動）">×</button>`) : '<small>自動</small>') + '</span>';
+}
+function listBox(title, arr, cols, hint){
+  const dis = editable() ? '' : ' disabled';
+  const list = D.settings[arr];
+  const head = cols.map(c => `<th>${c.label}</th>`).join('') + '<th></th>';
+  const body = list.map((o, i) => '<tr>' + cols.map(c => {
+    const v = o[c.k] ?? '';
+    if(c.type === 'color') return `<td>${colorCell(arr, i, v, dis)}</td>`;
+    if(c.type === 'select') return `<td><select data-arr="${arr}" data-i="${i}" data-k="${c.k}"${dis}>${optionList(c.options(), v)}</select></td>`;
+    if(c.type === 'dtl') return `<td><input type="datetime-local" step="3600" data-arr="${arr}" data-i="${i}" data-k="${c.k}" value="${esc(v)}"${dis}></td>`;
+    if(c.type === 'msg') return `<td class="smsg" data-smsg="${i}"></td>`;
+    return `<td><input type="text" data-arr="${arr}" data-i="${i}" data-k="${c.k}" value="${esc(v)}"${dis} style="width:${c.w || 110}px"></td>`;
+  }).join('') + `<td>${editable() ? `<button class="del" data-delarr="${arr}" data-i="${i}" title="削除">×</button>` : ''}</td></tr>`).join('');
+  return `<div class="setbox"><h3>${title}</h3><table class="grid"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>
+    <div style="margin-top:6px">${editable() ? `<button data-addarr="${arr}">追加</button>` : ''}</div>${hint ? `<p class="hint">${hint}</p>` : ''}</div>`;
+}
+function renderSettings(){
+  const S = D.settings, dis = editable() ? '' : ' disabled';
+  const lineNames = () => S.lines.map(l => trim(l.name)).filter(Boolean);
+  let h = '';
+  h += listBox('ライン', 'lines', [{k:'name', label:'ライン名'}, {k:'memo', label:'メモ'}, {k:'color', label:'色', type:'color'}],
+               'ライン名を変えると、設備・予定・停止期間の同じ名前も変わります。');
+  h += listBox('設備', 'equipment', [{k:'name', label:'設備名'}, {k:'line', label:'ライン', type:'select', options: lineNames}, {k:'memo', label:'メモ'}, {k:'color', label:'色', type:'color'}],
+               'ラインが空欄の設備は「単独の設備」。色が自動ならラインの色で描きます。');
+  h += listBox('区分', 'kinds', [{k:'name', label:'区分', w:80}, {k:'color', label:'色', type:'color'}],
+               '帯の色は 区分の色 → 設備の色 → ラインの色 の順に使います。');
+  h += `<div class="setbox"><h3>稼働時間</h3>
+    <table class="grid"><tbody>
+      <tr><td style="padding:0 8px">始業（時）</td><td><input type="number" min="0" max="23" data-w="start" value="${S.work.start}"${dis} style="width:60px"></td></tr>
+      <tr><td style="padding:0 8px">終業（時）</td><td><input type="number" min="1" max="24" data-w="end" value="${S.work.end}"${dis} style="width:60px"></td></tr>
+      <tr><td style="padding:0 8px">土日休み</td><td class="c"><input type="checkbox" data-w="weekendOff"${S.work.weekendOff ? ' checked' : ''}${dis}></td></tr>
+      <tr><td style="padding:0 8px">予定表の夜・休日を詰める</td><td class="c"><input type="checkbox" data-w="compress"${S.work.compress ? ' checked' : ''}${dis}></td></tr>
+    </tbody></table>
+    <h3 style="margin-top:12px">休日一覧</h3>
+    <textarea class="hol" id="holText"${dis}>${esc(S.holidays.join('\n'))}</textarea>
+    <p class="hint">1行に1日（例：2026-12-29 または 2026/12/29）。</p></div>`;
+  h += listBox('停止期間（メンテなど）', 'stops',
+               [{k:'target', label:'停止する対象', type:'select', options: targetNames}, {k:'start', label:'停止開始', type:'dtl'}, {k:'end', label:'停止終了', type:'dtl'}, {k:'reason', label:'理由'}, {k:'msg', label:'エラー', type:'msg'}],
+               'ラインを選ぶとラインの全設備、設備を選ぶとその1台が止まります。ずっと使えないときは停止終了を遠い先に。エラーが出た行は使われません。');
+  $('#setArea').innerHTML = h;
+  updateSettingsDyn();
+}
+function updateSettingsDyn(){
+  document.querySelectorAll('#setArea [data-smsg]').forEach(td => {
+    const m = R.stopMsg[+td.dataset.smsg] || ''; td.textContent = m; td.classList.toggle('ng', !!m);
+  });
+  updateBanner();
+}
+$('#setArea').addEventListener('change', e => {
+  const el = e.target, S = D.settings;
+  if(el.dataset.w){
+    S.work[el.dataset.w] = el.type === 'checkbox' ? el.checked : Number(el.value);
+  } else if(el.id === 'holText'){
+    S.holidays = el.value.split(/\r?\n/).map(trim).filter(Boolean).map(s => { const t = parseDT(s); return t != null ? toDate(t) : s; });
+  } else if(el.dataset.arr){
+    const arr = el.dataset.arr, i = +el.dataset.i, k = el.dataset.k, obj = S[arr][i];
+    const v = el.value, old = obj[k];
+    obj[k] = v;
+    if(k === 'name' && old && trim(old) !== trim(v)) renameRefs(arr, trim(old), trim(v));
+    if(k === 'name' || k === 'color'){ changed(); renderSettings(); return; }
+  } else return;
+  changed(); updateSettingsDyn();
+});
+$('#setArea').addEventListener('click', e => {
+  const el = e.target, S = D.settings;
+  if(el.dataset.addarr){
+    const arr = el.dataset.addarr;
+    S[arr].push(arr === 'lines' ? {name:'', memo:'', color:''} : arr === 'equipment' ? {name:'', line:'', memo:'', color:''}
+              : arr === 'kinds' ? {name:'', color:''} : {target:'', start:'', end:'', reason:''});
+  } else if(el.dataset.delarr){
+    const arr = el.dataset.delarr, i = +el.dataset.i, o = S[arr][i];
+    if((o.name || o.target) && !confirm(`「${o.name || o.target}」を削除しますか？`)) return;
+    S[arr].splice(i, 1);
+  } else if(el.dataset.clear){
+    S[el.dataset.clear][+el.dataset.i].color = '';
+  } else return;
+  changed(); renderSettings();
+});
+// 名前を変えたら、それを使っているところも変える
+function renameRefs(arr, old, v){
+  const S = D.settings;
+  if(arr === 'lines'){
+    S.equipment.forEach(e => { if(trim(e.line) === old) e.line = v; });
+    D.rows.forEach(r => { if(trim(r.target) === old) r.target = v; });
+    S.stops.forEach(s => { if(trim(s.target) === old) s.target = v; });
+  } else if(arr === 'equipment'){
+    D.rows.forEach(r => { if(trim(r.target) === old) r.target = v; });
+    S.stops.forEach(s => { if(trim(s.target) === old) s.target = v; });
+  } else if(arr === 'kinds'){
+    D.rows.forEach(r => { if(trim(r.kind) === old) r.kind = v; });
+  }
+}
+
+/* ==========================================================
+   共通：変更・タブ・状態表示
+   ========================================================== */
+let curTab = 'plan';
+function changed(){ dirty = true; compute(); updateStatus(); }
+function showTab(t){
+  curTab = t;
+  document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+  document.querySelectorAll('section.tab').forEach(s => s.classList.toggle('on', s.id === 'tab-' + t));
+  renderCurrent();
+}
+function renderCurrent(){
+  compute();
+  if(curTab === 'plan') renderPlan(); else if(curTab === 'gantt') renderGantt(); else renderSettings();
+  updateBanner();
+}
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => showTab(b.dataset.tab));
+let note = '';
+function updateBanner(){
+  const b = $('#banner'); let h = '';
+  if(R && R.err.length) h += R.err.map(m => `<div class="e">設定：${esc(m)}</div>`).join('');
+  if(note) h += `<div class="i">${note}</div>`;
+  if(R) h += `<div class="i">エラーのある予定：${R.nIssue} 件</div>`;
+  b.innerHTML = h; b.classList.toggle('show', !!h);
+}
+function updateStatus(){
+  const m = $('#mode');
+  m.textContent = mode === 'view' ? '見るだけ' : mode === 'edit' ? `編集中：${me}` : `編集中（保存はダウンロード）：${me}`;
+  m.classList.toggle('edit', mode !== 'view');
+  $('#dirty').style.display = dirty ? '' : 'none';
+  $('#btnEdit').style.display = mode === 'view' ? '' : 'none';
+  $('#btnSave').style.display = mode === 'view' ? 'none' : '';
+  $('#btnEnd').style.display = mode === 'view' ? 'none' : '';
+  $('#saved').textContent = D && D.savedAt ? `最終保存：${fmtDT(Date.parse(D.savedAt))} ${D.savedBy || ''}` : (source === 'none' ? 'data.js なし（サンプル）' : '');
+}
+function setMode(m){ mode = m; updateStatus(); renderCurrent(); }
+
+/* ==========================================================
+   共有フォルダへの保存（File System Access API）
+   ========================================================== */
+function idb(){
+  return new Promise((res, rej) => {
+    const r = indexedDB.open('shisaku_kakou_html', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('kv');
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  });
+}
+async function idbGet(k){ try{ const db = await idb(); return await new Promise(res => { const q = db.transaction('kv').objectStore('kv').get(k); q.onsuccess = () => res(q.result); q.onerror = () => res(null); }); }catch(e){ return null; } }
+async function idbSet(k, v){ try{ const db = await idb(); await new Promise(res => { const t = db.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, k); t.oncomplete = res; t.onerror = res; }); }catch(e){} }
+async function readText(dir, name){
+  try{ const fh = await dir.getFileHandle(name); return await (await fh.getFile()).text(); }
+  catch(e){ if(e.name === 'NotFoundError') return null; throw e; }
+}
+async function writeText(dir, name, text){
+  const fh = await dir.getFileHandle(name, {create:true});
+  const w = await fh.createWritable(); await w.write(text); await w.close();
+}
+async function writeLock(){
+  if(!dirHandle) return;
+  try{ await writeText(dirHandle, 'lock.json', JSON.stringify({user: me, since: lockSince, beat: Date.now()})); }catch(e){ console.warn('lock', e); }
+}
+let lockSince = 0;
+async function removeLock(){
+  if(!dirHandle) return;
+  try{
+    const t = await readText(dirHandle, 'lock.json');
+    const l = t ? JSON.parse(t) : null;
+    if(l && l.user === me) await dirHandle.removeEntry('lock.json');
+  }catch(e){ console.warn('unlock', e); }
+}
+function askName(){
+  if(me) return true;
+  const n = prompt('名前を入れてください（編集中の表示と、保存した人の記録に使います）', '');
+  if(!n || !trim(n)) return false;
+  me = trim(n); lsSet('shisaku_user', me); return true;
+}
+async function startEdit(){
+  if(!askName()) return;
+  if(!window.showDirectoryPicker){
+    alert('このブラウザでは共有フォルダに直接保存できません。\n［保存］は data.js のダウンロードになります（共有フォルダの data.js と手で置き換えてください）。');
+    setMode('edit-local'); return;
+  }
+  try{
+    let h = await idbGet('dir');
+    if(h && (await h.requestPermission({mode:'readwrite'})) !== 'granted') h = null;
+    if(!h){
+      alert('共有フォルダの「data」フォルダ（data.js がある場所）を選んでください。\n次からはこの選択は要りません。');
+      h = await window.showDirectoryPicker({id:'shisaku_kakou', mode:'readwrite'});
+    }
+    try{ h = await h.getDirectoryHandle('data'); }catch(e){}       // 親のフォルダを選んだとき
+    const txt = await readText(h, 'data.js');
+    if(txt == null && !confirm(`選んだフォルダ「${h.name}」には data.js がありません。\nここに新しく作りますか？（今の内容を保存します）`)) return;
+    // ロック
+    const lt = await readText(h, 'lock.json');
+    const lock = lt ? JSON.parse(lt) : null;
+    if(lock && lock.user !== me && Date.now() - lock.beat < LOCK_MIN * 60000){
+      if(!confirm(`${lock.user} さんが編集中です（${fmtDT(lock.since)}〜）。\n強制的に編集を始めますか？（同時に保存すると、あとから保存しようとした人は保存できません）`)) return;
+    }
+    await idbSet('dir', h);
+    dirHandle = h;
+    // フォルダの最新の内容を読む
+    if(txt != null){
+      const d = parseDataJs(txt);
+      if(!d){ alert('data.js が読めません（形が壊れています）。backup フォルダの古いものに戻してください。'); dirHandle = null; return; }
+      D = normalize(d); loadedSavedAt = D.savedAt || null; source = 'file';
+    }
+    lockSince = Date.now();
+    await writeLock();
+    clearInterval(beatTimer); beatTimer = setInterval(writeLock, BEAT_MIN * 60000);
+    note = '';
+    setMode('edit');
+  }catch(e){
+    if(e.name === 'AbortError') return;
+    alert('共有フォルダを使えませんでした：' + e.message);
+  }
+}
+async function save(){
+  if(mode === 'edit-local'){
+    D.savedAt = new Date().toISOString(); D.savedBy = me;
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([serialize(D)], {type:'text/javascript'}));
+    a.download = 'data.js'; a.click(); URL.revokeObjectURL(a.href);
+    dirty = false; updateStatus(); return;
+  }
+  try{
+    const cur = await readText(dirHandle, 'data.js');
+    if(cur != null){
+      const d = parseDataJs(cur);
+      if(d && (d.savedAt || null) !== loadedSavedAt){
+        alert(`保存できません：${d.savedBy || 'ほかの人'} さんが ${d.savedAt ? fmtDT(Date.parse(d.savedAt)) : ''} に保存しています。\n今の変更をメモしてから［読み直す］→ もう一度入れてください。`);
+        return;
+      }
+      // 前の data.js を backup に残す（新しいほうから BACKUP_KEEP 個）
+      const bdir = await dirHandle.getDirectoryHandle('backup', {create:true});
+      const n = new Date();
+      await writeText(bdir, `data_${n.getFullYear()}${pad(n.getMonth()+1)}${pad(n.getDate())}-${pad(n.getHours())}${pad(n.getMinutes())}${pad(n.getSeconds())}.js`, cur);
+      const names = [];
+      for await (const [name] of bdir.entries()) if(/^data_\d{8}-\d{6}\.js$/.test(name)) names.push(name);
+      names.sort().slice(0, Math.max(0, names.length - BACKUP_KEEP)).forEach(nm => bdir.removeEntry(nm).catch(() => {}));
+    }
+    D.savedAt = new Date().toISOString(); D.savedBy = me;
+    await writeText(dirHandle, 'data.js', serialize(D));
+    loadedSavedAt = D.savedAt; source = 'file'; dirty = false;
+    await writeLock();
+    updateStatus();
+  }catch(e){ alert('保存できませんでした：' + e.message); }
+}
+async function endEdit(){
+  if(dirty && !confirm('保存していない変更があります。保存しないで編集を終わりますか？（変更は消えます）')) return;
+  clearInterval(beatTimer);
+  await removeLock();
+  dirHandle = null;
+  const discard = dirty;
+  dirty = false;
+  mode = 'view';
+  if(discard){ reloadData(); return; }
+  setMode('view');
+}
+$('#btnEdit').onclick = startEdit;
+$('#btnSave').onclick = save;
+$('#btnEnd').onclick = endEdit;
+$('#btnReload').onclick = () => {
+  if(dirty && !confirm('保存していない変更は消えます。読み直しますか？')) return;
+  dirty = false; reloadData();
+};
+document.addEventListener('keydown', e => { if((e.ctrlKey || e.metaKey) && e.key === 's' && mode !== 'view'){ e.preventDefault(); save(); } });
+window.addEventListener('beforeunload', e => { if(dirty){ e.preventDefault(); e.returnValue = ''; } });
+
+/* ---------- 読み込み ---------- */
+// data.js は <script> で読む（file:// でも許可なしで読める）。キャッシュされないよう ?t= をつける
+async function reloadData(){
+  if(dirHandle){
+    const txt = await readText(dirHandle, 'data.js').catch(() => null);
+    const d = txt && parseDataJs(txt);
+    if(d){ start(d, 'file'); return; }
+  }
+  delete window.SCHEDULE_DATA;
+  const old = document.getElementById('dataScript'); if(old) old.remove();
+  const s = document.createElement('script');
+  s.id = 'dataScript'; s.src = 'data/data.js?t=' + Date.now();
+  s.onload = () => start(window.SCHEDULE_DATA, window.SCHEDULE_DATA ? 'file' : 'none');
+  s.onerror = () => start(null, 'none');
+  document.head.appendChild(s);
+}
+function start(d, src){
+  source = src;
+  D = d ? normalize(d) : sampleData();
+  loadedSavedAt = D.savedAt || null;
+  note = src === 'none' ? 'data フォルダに data.js がないので、サンプルを表示しています。［編集する］→ 保存すると data.js ができます。' : '';
+  updateStatus();
+  renderCurrent();
+}
+reloadData();
+</script>
+</body>
+</html>

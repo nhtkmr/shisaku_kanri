@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>試作日程（金属加工）HTML 版のアイデア</title>
+<style>
+/* 社内の共有フォルダでも読めるよう、外部フォントは使わない */
+:root{
+  --bg:#f5f6f8; --surface:#fff; --fg:#1d232b; --muted:#5d6876; --line:#d9dee5;
+  --accent:#2f5f8a; --accent-soft:#dde8f3; --warm:#d4621c; --warm-soft:#fbe6d8;
+  --ok:#2e7d4f; --ng:#c62828; --ng-soft:#fde2e2; --input:#fff6d6; --off:#e6e9ee;
+  --f:"Yu Gothic UI","Meiryo","Hiragino Sans",system-ui,sans-serif;
+  --mono:Consolas,"Cascadia Mono",ui-monospace,monospace;
+}
+@media (prefers-color-scheme: dark){:root{
+  --bg:#14181d; --surface:#1c2229; --fg:#e6eaef; --muted:#9aa5b2; --line:#2f3740;
+  --accent:#7fb0de; --accent-soft:#1d2d3d; --warm:#f08a4b; --warm-soft:#3a2518;
+  --ok:#6cc58f; --ng:#ff7b7b; --ng-soft:#3d1f22; --input:#3a3420; --off:#262d35; color-scheme:dark}}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--f);font-size:15px;line-height:1.75}
+.wrap{max-width:1000px;margin:0 auto;padding:40px 18px 64px;display:flex;flex-direction:column;gap:40px}
+h1{font-size:28px;margin:0;line-height:1.35}
+h2{font-size:20px;margin:0;display:flex;gap:10px;align-items:baseline}
+h2 .no{font-family:var(--mono);font-size:13px;color:var(--warm)}
+h3{font-size:15.5px;margin:0}
+p{margin:0}
+.lead{color:var(--muted);max-width:64ch}
+section{display:flex;flex-direction:column;gap:14px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:14px 16px;display:flex;flex-direction:column;gap:4px}
+.card b{font-size:15px}
+.card span{color:var(--muted);font-size:13.5px}
+.card.warm{border-left:4px solid var(--warm)}
+.card.blue{border-left:4px solid var(--accent)}
+pre{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:14px 16px;margin:0;font-family:var(--mono);font-size:13px;overflow-x:auto;line-height:1.6}
+table{border-collapse:collapse;width:100%;background:var(--surface);font-size:13.5px}
+th,td{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top}
+th{background:var(--off)}
+td.y{color:var(--ok);font-weight:700}
+td.n{color:var(--muted)}
+.scroll{overflow-x:auto}
+/* フロー図 */
+.flow{display:grid;grid-template-columns:1fr auto 1fr auto 1fr;gap:10px;align-items:stretch}
+.flow .box{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:12px 14px;display:flex;flex-direction:column;gap:4px}
+.flow .box b{font-size:14.5px}
+.flow .box span{font-size:13px;color:var(--muted)}
+.flow .arrow{align-self:center;color:var(--muted);font-size:20px}
+@media (max-width:760px){.flow{grid-template-columns:1fr}.flow .arrow{transform:rotate(90deg);justify-self:center}}
+.figure{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:16px;display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media (max-width:760px){.figure{grid-template-columns:1fr}}
+.pc{border:1px dashed var(--line);border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;gap:6px}
+.pc .t{font-weight:700;font-size:14px}
+.pc .s{font-size:13px;color:var(--muted)}
+.folder{grid-column:1/-1;border:2px solid var(--accent);background:var(--accent-soft);border-radius:8px;padding:10px 14px;font-family:var(--mono);font-size:13px;line-height:1.7}
+.tag{display:inline-block;font-size:11.5px;padding:1px 7px;border-radius:9px;background:var(--off);color:var(--muted);margin-left:6px;font-family:var(--f)}
+/* ガント見本 */
+.gantt{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:10px;display:grid;grid-template-columns:110px 1fr;gap:3px 0;font-size:12px}
+.gantt .lb{padding:2px 6px;white-space:nowrap}
+.gantt .sec{grid-column:1/-1;background:var(--accent-soft);font-weight:700;padding:2px 6px}
+.gantt .tr{position:relative;height:22px;background:linear-gradient(90deg,transparent 0 64%,var(--off) 64% 70%,transparent 70%)}
+.gantt .bar{position:absolute;top:2px;bottom:2px;border-radius:3px;color:#fff;font-size:11px;line-height:18px;padding:0 4px;white-space:nowrap;overflow:hidden}
+.gantt .red{background:#e53935}
+.gantt .hatch{background:repeating-linear-gradient(-45deg,#d0d0d0 0 4px,#9a9a9a 4px 5px);color:#333}
+.drag{outline:2px dashed var(--fg)}
+ul{margin:0;padding-left:1.2em}
+li{margin:2px 0}
+.note{font-size:13px;color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header style="display:flex;flex-direction:column;gap:10px">
+  <h1>試作日程（金属加工）を、共有フォルダの HTML で使うアイデア</h1>
+  <p class="lead">Excel 版（kakou）と同じ考え方の予定表を、共有フォルダに置いた HTML ファイル1つで使えるようにします。サーバーもインターネットも使わず、Edge / Chrome で開くだけです。試作版は <code>kakou_html/試作日程.html</code>。</p>
+</header>
+
+<section>
+  <h2><span class="no">01</span>ねらい</h2>
+  <div class="cards">
+    <div class="card blue"><b>開くだけで見られる</b><span>Excel を起動しなくても、ブラウザで最新の予定を見られる。マクロの許可もいらない。</span></div>
+    <div class="card blue"><b>入れるとすぐ確認</b><span>［問題を確認］を押さなくても、入力のたびに重なり・停止中・納期遅れが出る。</span></div>
+    <div class="card warm"><b>帯をドラッグで動かす</b><span>設備のガントで帯を左右に動かすと、開始が1時間単位で変わる。Excel 版ではできないこと。</span></div>
+    <div class="card warm"><b>消えない保存</b><span>編集中の人を知らせるロックと、保存前の読み直し・自動バックアップで、上書き事故を防ぐ。</span></div>
+  </div>
+</section>
+
+<section>
+  <h2><span class="no">02</span>しくみ</h2>
+  <div class="figure">
+    <div class="pc"><span class="t">見る人（何人でも）</span><span class="s">試作日程.html をダブルクリック → data.js を読んで表示。［読み直す］で最新に。ブラウザは何でもよい。</span></div>
+    <div class="pc"><span class="t">編集する人（1〜2人）<span class="tag">Edge / Chrome</span></span><span class="s">［編集する］→ data フォルダを選ぶ（初回だけ）→ 直して［保存］→［編集を終わる］。</span></div>
+    <div class="folder">\\共有\試作日程\<br>
+      ├ 試作日程.html <span class="tag">画面とロジック。外部ファイルなし</span><br>
+      └ data\<br>
+      &nbsp;&nbsp;&nbsp;├ data.js <span class="tag">予定と設定（window.SCHEDULE_DATA = {...};）</span><br>
+      &nbsp;&nbsp;&nbsp;├ lock.json <span class="tag">編集中の人と時刻</span><br>
+      &nbsp;&nbsp;&nbsp;└ backup\data_20261202-153000.js … <span class="tag">保存のたびに前のものを残す（最新20個）</span></div>
+  </div>
+  <h3>なぜ data.json ではなく data.js か</h3>
+  <p>ファイルを直接開いた HTML（file://）からは、ブラウザが JSON の読み込み（fetch）を止めます。<code>&lt;script src="data/data.js"&gt;</code> なら許可なしで読めるので、見る人は何もしなくてよくなります。</p>
+  <h3>なぜ Edge / Chrome か</h3>
+  <p>ページから共有フォルダのファイルに直接書けるのは、Edge / Chrome の「File System Access API」だけです。選んだフォルダはブラウザが覚えるので、2回目からは「許可」のボタンを押すだけです。ほかのブラウザでは保存が data.js のダウンロードになります。</p>
+</section>
+
+<section>
+  <h2><span class="no">03</span>保存の流れと、上書き事故を防ぐしかけ</h2>
+  <div class="flow">
+    <div class="box"><b>1. 編集を始める</b><span>lock.json を読む。ほかの人が30分以内に編集中なら「○○さんが編集中」。よければ自分の名前を書く（5分ごとに時刻を更新）。</span></div>
+    <div class="arrow">→</div>
+    <div class="box"><b>2. 保存する</b><span>保存の直前に data.js を読み直す。開いたときと保存日時が違えば、ほかの人が保存しているので<b>保存しない</b>で知らせる。</span></div>
+    <div class="arrow">→</div>
+    <div class="box"><b>3. 書く</b><span>今の data.js を backup に日時つきでコピーしてから、新しい data.js を書く。終わったら lock.json を消す。</span></div>
+  </div>
+  <p class="note">ブラウザを閉じてロックが残っても、30分たてば無視されます。困ったときは backup のファイルを data.js にコピーすれば、その時点に戻せます。</p>
+</section>
+
+<section>
+  <h2><span class="no">04</span>画面</h2>
+  <div class="cards">
+    <div class="card"><b>予定</b><span>Excel 版の予定シートと同じ列（区分・品番・件名・工程・内容・設備/ライン・時間・納期・開始・終了・完了・エラー）。区分と設備/ラインはプルダウン、開始はカレンダー＋時刻。完了の行は灰色、「完了を隠す」もできる。</span></div>
+    <div class="card"><b>設備</b><span>ラインの見出しの下に設備の行。夜・休日は1列に詰める。ラインの予約は全設備の行に、設備の予約はその行だけに帯。重なり・停止中は赤、停止期間は斜線、今の時刻に赤い線。</span></div>
+    <div class="card"><b>設定</b><span>ライン・設備・区分（色つき）・稼働時間・休日・停止期間。名前を変えると、予定・停止期間の同じ名前もいっしょに変わる。</span></div>
+  </div>
+  <div class="gantt" aria-label="設備のガントの見本">
+    <div class="sec">■ Aライン（3台）</div>
+    <div class="lb">プレス1</div><div class="tr"><div class="bar" style="left:4%;width:26%;background:#5b9bd5">No.1 試作 P-101 [Aライン]</div><div class="bar drag" style="left:40%;width:22%;background:#5b9bd5">No.5 ← ドラッグで移動</div></div>
+    <div class="lb">切削1</div><div class="tr"><div class="bar" style="left:4%;width:26%;background:#5b9bd5">No.1 試作 P-101</div><div class="bar red" style="left:13%;width:17%">重複!</div><div class="bar hatch" style="left:72%;width:26%">停止：メンテ</div></div>
+    <div class="lb">洗浄1</div><div class="tr"><div class="bar" style="left:4%;width:26%;background:#5b9bd5">No.1 試作 P-101 [Aライン]</div></div>
+    <div class="sec">■ Bライン（2台）</div>
+    <div class="lb">溶接1</div><div class="tr"><div class="bar" style="left:4%;width:34%;background:#70ad47">No.2 試作 P-201 [Bライン]</div><div class="bar" style="left:48%;width:15%;background:#8e69b8">No.7 改造</div></div>
+  </div>
+</section>
+
+<section>
+  <h2><span class="no">05</span>Excel 版との違い</h2>
+  <div class="scroll"><table>
+    <tr><th>項目</th><th>Excel 版（kakou）</th><th>HTML 版（試作）</th></tr>
+    <tr><td>開く</td><td>Excel・マクロの許可</td><td>ブラウザでダブルクリック</td></tr>
+    <tr><td>同時に見る</td><td>2人目は読み取り専用</td><td class="y">何人でも見られる</td></tr>
+    <tr><td>確認</td><td>［問題を確認］を押す</td><td class="y">入力するたびにすぐ</td></tr>
+    <tr><td>予定を動かす</td><td>開始を打ち直す</td><td class="y">帯をドラッグでも</td></tr>
+    <tr><td>ガント</td><td>設備・品番（件名）・月間</td><td class="n">設備だけ（件名・月間は次の段階）</td></tr>
+    <tr><td>バックアップ</td><td>手で</td><td class="y">保存のたびに自動（最新20個）</td></tr>
+    <tr><td>印刷・集計</td><td>Excel のまま使える</td><td class="n">次の段階（CSV 書き出し・印刷用の表示）</td></tr>
+    <tr><td>保存できるブラウザ</td><td>—</td><td class="n">Edge / Chrome だけ</td></tr>
+  </table></div>
+</section>
+
+<section>
+  <h2><span class="no">06</span>次の段階のアイデア</h2>
+  <ul>
+    <li><b>件名・月間のガント</b>：Excel 版と同じ 1行＝1件名、1列＝1日 の表示</li>
+    <li><b>CSV 書き出し / Excel 版からの取り込み</b>：予定シートをコピーして貼り付けると取り込む</li>
+    <li><b>印刷用の表示</b>：A3 横で1週間分の設備ガント</li>
+    <li><b>変更履歴</b>：保存のたびに「誰が・どの行を・どう変えたか」を history に追記して表示</li>
+    <li><b>見る人の自動更新</b>：開いている間、数分ごとに data.js を読み直す</li>
+    <li><b>行ごとに保存して合わせる</b>：編集する人が増えたら、ロックではなく行ごとの更新日時でまとめる方式に</li>
+  </ul>
+</section>
+
+</div>
+</body>
+</html>
