@@ -3,15 +3,15 @@ Option Explicit
 '==========================================================
 ' 試作日程 簡易版2（1行 = 熱処理1回）
 '   設定シート : 炉・治具・稼働時間・休日を登録
-'   予定シート : 予約と開始を手で入力 →［チェック］。終わったら 完了 に「済」
+'   予定シート : 予約と開始を手で入力 →［問題を確認］。終わったら 完了 に「済」
 '   予定表     : ［予定を更新］（炉・治具 / 品番 / 月間）
 '
 '   終了 = 開始 + 処理時間（マクロが値で入れる。終了を手で書き換えても計算し直して戻す）
-'   炉と治具は 開始〜終了 の間ふさがる。重なったらチェック列にエラーを出すだけ
+'   炉と治具は 開始〜終了 の間ふさがる。重なったらエラー列に出すだけ
 '   （自動で並べることはしない）
 '
 ' ガントは「基準日 0:00 からの何時間目か（スロット）」で描く。
-' チェックは開始・終了の実際の時刻で比べる。
+' 確認は開始・終了の実際の時刻で比べる。
 '==========================================================
 
 Public Const SH_SET As String = "設定"
@@ -24,7 +24,7 @@ Public Const SH_MONTH As String = "月間"
 Public Const S_ROW0 As Long = 4
 Public Const S_ROWS As Long = 40
 Public Const S_HOLROWS As Long = 200
-' 炉の停止期間（設定シート M〜P 列 = 炉・停止開始・停止終了・理由、Q 列 = 確認）
+' 炉の停止期間（設定シート M〜P 列 = 炉・停止開始・停止終了・理由、Q 列 = エラー）
 Public Const ST_COL0 As Long = 13
 Public Const ST_ROWS As Long = 40
 
@@ -90,15 +90,15 @@ Private gStF() As Long        ' 停止する炉の番号
 Private gStS() As Double      ' 停止開始
 Private gStE() As Double      ' 停止終了
 Private gStWhy() As String    ' 理由
-Private gStMsg() As String    ' 設定シートの停止期間の各行の確認（1..ST_ROWS）
+Private gStMsg() As String    ' 設定シートの停止期間の各行のエラー（1..ST_ROWS）
 
 Private gN As Long            ' 予約の行数
 Private gV As Variant         ' 予定シートの値 (1..gN, 1..N_COLS)
 Private gF() As Long          ' 炉の番号  0=空欄 / -1=未登録
 Private gJ() As Long          ' 治具の番号 0=空欄 / -1=未登録
 Private gH() As Double        ' 処理時間(h)
-Private gSd() As Double       ' 開始の日時（チェック用）
-Private gEd() As Double       ' 終了の日時（チェック用）
+Private gSd() As Double       ' 開始の日時（確認用）
+Private gEd() As Double       ' 終了の日時（確認用）
 Private gS() As Long          ' 開始スロット（切り捨て） -1=なし
 Private gE() As Long          ' 終了スロット（切り上げ）
 
@@ -112,9 +112,9 @@ Public Sub CheckButton()
     If n < 0 Then Exit Sub
     DrawGantt False
     If n = 0 Then
-        Notify "チェック完了：問題はありません。"
+        Notify "確認完了：エラーはありません。"
     Else
-        Notify "チェック完了：問題が " & n & " 件あります。予定シートのチェック列を見てください。", vbExclamation
+        Notify "確認完了：エラーが " & n & " 件あります。予定シートのエラー列を見てください。", vbExclamation
     End If
 End Sub
 
@@ -123,14 +123,14 @@ Public Sub DrawGanttButton()
     DrawGantt True
 End Sub
 
-' build.ps1 用（チェックとガント更新。メッセージは LastMessage で読む）
+' build.ps1 用（確認とガント更新。メッセージは LastMessage で読む）
 Public Sub CheckAndDraw()
     Dim n As Long
     gSpeed = 0
     n = CheckAll()
     If n < 0 Then Exit Sub
     DrawGantt False
-    gLastMsg = "チェック：問題 " & n & " 件"
+    gLastMsg = "確認：エラー " & n & " 件"
 End Sub
 
 Public Sub SetQuiet(ByVal q As Boolean)
@@ -170,7 +170,7 @@ Private Function Overlap(ByVal p As Long, ByVal q As Long) As Boolean
 End Function
 
 '==========================================================
-' チェック（戻り値 = 問題のある行数、-1 = 設定エラー）
+' 確認（戻り値 = エラーのある行数、-1 = 設定エラー）
 '==========================================================
 Public Function CheckAll(Optional ByVal silent As Boolean = True) As Long
     Dim ws As Worksheet, i As Long, k As Long, m As Long, r As Long
@@ -190,7 +190,7 @@ Public Function CheckAll(Optional ByVal silent As Boolean = True) As Long
     For i = 1 To gN
         r = R_ROW0 + i - 1
         msg = ""
-        If Not RowBlank(i) And Not IsDone(i) Then    ' 完了した行はチェックしない
+        If Not RowBlank(i) And Not IsDone(i) Then    ' 完了した行は確認しない
             If gF(i) = 0 Or gH(i) <= 0 Then AddMsg msg, "入力不足"
             If gF(i) = -1 Then AddMsg msg, "炉が未登録"
             If gJ(i) = -1 Then AddMsg msg, "治具が未登録"
@@ -267,7 +267,7 @@ Public Function CheckAll(Optional ByVal silent As Boolean = True) As Long
             End If
         End If
 
-        ' No・終了（念のためここでも入れ直す）・チェック列
+        ' No・終了（念のためここでも入れ直す）・エラー列
         ws.Cells(r, C_NO).Value = NoValue(r, ws.Cells(r, C_PART).Value)
         ws.Cells(r, C_END).Value = EndValue(ws.Cells(r, C_START).Value, ws.Cells(r, C_HOURS).Value)
         ws.Cells(r, C_CHECK).Value = msg
@@ -286,7 +286,7 @@ Public Function CheckAll(Optional ByVal silent As Boolean = True) As Long
         If msg <> "" Then nIssue = nIssue + 1
     Next i
 
-    ' 設定シートの停止期間の確認列
+    ' 設定シートの停止期間のエラー列
     With ThisWorkbook.Worksheets(SH_SET)
         For k = 1 To ST_ROWS
             .Cells(S_ROW0 + k - 1, ST_COL0 + 4).Value = gStMsg(k)
@@ -301,7 +301,7 @@ Public Function CheckAll(Optional ByVal silent As Boolean = True) As Long
 
     SpeedOff
     CheckAll = nIssue
-    If Not silent Then Notify "チェック完了：問題 " & nIssue & " 件"
+    If Not silent Then Notify "確認完了：エラー " & nIssue & " 件"
 End Function
 
 Private Sub AddMsg(ByRef msg As String, ByVal s As String)
@@ -536,7 +536,7 @@ Private Function DrawSheet(ByVal sheetName As String, ByVal parts As Boolean) As
 
     Set ws = ThisWorkbook.Worksheets(sheetName)
     d0 = StartDate(ws)
-    days = CLng(NzNum(ws.Range(G_DAYS_CELL).Value, 14))
+    days = CLng(NzNum(ws.Range(G_DAYS_CELL).Value, 7))
     If days < 1 Then days = 1
     If days > G_MAXDAYS Then days = G_MAXDAYS
     compress = (NzStr(ThisWorkbook.Worksheets(SH_SET).Range("I7").Value) <> "×")
@@ -1285,7 +1285,7 @@ Public Function OnDateDoubleClick(ByVal ws As Worksheet, ByVal Target As Range) 
         ElseIf c.Column = C_START Then
             kind = 2
         ElseIf c.Column = C_DONE Then
-            ' 完了：「済」を入れる・消す → チェックと予定表を更新
+            ' 完了：「済」を入れる・消す → 確認と予定表を更新
             OnDateDoubleClick = True
             If NzStr(c.Value) = "" Then SetCell c, "済" Else SetCell c, Empty
             gSpeed = 0
@@ -1318,7 +1318,7 @@ Public Function OnDateDoubleClick(ByVal ws As Worksheet, ByVal Target As Range) 
     gSpeed = 0
     Select Case kind
     Case 1, 2, 5
-        ' 納期・開始・停止期間を変えたら［チェック］と同じ（チェック列・予定表を更新）
+        ' 納期・開始・停止期間を変えたら［問題を確認］と同じ（エラー列・予定表を更新）
         n = CheckAll()
         If n >= 0 Then DrawGantt False
     Case 4

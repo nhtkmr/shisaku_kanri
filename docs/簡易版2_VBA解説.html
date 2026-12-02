@@ -121,10 +121,10 @@ html{scroll-behavior:smooth}
   <h1>試作日程 簡易版2 VBA 解説</h1>
   <p class="lead">対象：<code>simple2/試作日程_簡易版2.xlsm</code> の VBA（ソースは <code>simple2/src/modMain.bas</code>）</p>
   <p class="lead">この資料は、VBA を読んで直したい人向けの解説です。画面の使い方は <code>simple2/README.md</code>、考え方の全体像は <code>docs/簡易版2_概要.html</code> を見てください。</p>
-  <p class="lead">簡易版（<code>simple/</code>）との一番の違いは、<b>自動割付がないこと</b>です。開始は人が入れ、マクロは「終了を出す」「重なりなどをチェックする」「予定表を描く」の3つだけを行います。</p>
+  <p class="lead">簡易版（<code>simple/</code>）との一番の違いは、<b>自動割付がないこと</b>です。開始は人が入れ、マクロは「終了を出す」「重なりなどを確認する」「予定表を描く」の3つだけを行います。</p>
   <ul class="toc">
     <li><a href="#s1"><span>01</span>全体の構成</a></li>
-    <li><a href="#s2"><span>02</span>時間の扱い：チェックは実時刻、描画はスロット</a></li>
+    <li><a href="#s2"><span>02</span>時間の扱い：確認は実時刻、描画はスロット</a></li>
     <li><a href="#s3"><span>03</span>データの持ち方（モジュール変数）</a></li>
     <li><a href="#s4"><span>04</span>処理の流れ</a></li>
     <li><a href="#s5"><span>05</span>関数一覧（modMain）</a></li>
@@ -138,7 +138,7 @@ html{scroll-behavior:smooth}
   <h2><span class="no">01</span>全体の構成</h2>
   <div class="scroll"><table>
     <tr><th>ファイル</th><th>役割</th><th>ブックに残るか</th></tr>
-    <tr><td><code>simple2/src/modMain.bas</code></td><td>本体。チェック・予定表の描画・自動入力（No・終了）・カレンダー呼び出しのすべて（約1600行）</td><td>残る</td></tr>
+    <tr><td><code>simple2/src/modMain.bas</code></td><td>本体。確認・予定表の描画・自動入力（No・終了）・カレンダー呼び出しのすべて（約1600行）</td><td>残る</td></tr>
     <tr><td><code>simple2/src/frmCalendar.txt</code></td><td>カレンダーの UserForm <code>frmCalendar</code> のコード（ボタン・プルダウンはコードで並べる）</td><td>残る</td></tr>
     <tr><td><code>simple2/src/clsCalDay.cls</code></td><td>カレンダーの日付ボタン1個のクリック・ダブルクリックを受けるクラス</td><td>残る</td></tr>
     <tr><td><code>simple2/src/modSetup.bas</code></td><td>新しいブックを作るときだけ使う（シート・見出し・入力規則・ボタン・サンプルデータ）</td><td>作成後に削除</td></tr>
@@ -152,7 +152,7 @@ html{scroll-behavior:smooth}
     <tr><td>炉・治具</td><td><code>SH_GANTT</code></td><td>行＝炉と治具。稼働時間は1列＝1時間、夜・休日は1列に詰める</td></tr>
     <tr><td>品番</td><td><code>SH_PGANTT</code></td><td>行＝品番</td></tr>
     <tr><td>月間</td><td><code>SH_MONTH</code></td><td>1列＝1日、行＝炉と品番</td></tr>
-    <tr><td>設定</td><td><code>SH_SET</code></td><td>炉（A:B、色 C）、治具（E:F、色 G）、始業・終業など（H:I）、休日一覧（K）、炉の停止期間（M:P、確認 Q）</td></tr>
+    <tr><td>設定</td><td><code>SH_SET</code></td><td>炉（A:B、色 C）、治具（E:F、色 G）、始業・終業など（H:I）、休日一覧（K）、炉の停止期間（M:P、エラー Q）</td></tr>
   </table></div>
   <p>定数名の <code>GANTT</code> は以前のシート名の名残です（シート名だけ変えた）。</p>
   <h3>予定シートの列</h3>
@@ -168,13 +168,13 @@ html{scroll-behavior:smooth}
     <tr><td>H</td><td><code>C_START</code></td><td>開始</td><td>手（カレンダー可）</td></tr>
     <tr><td>I</td><td><code>C_END</code></td><td>終了(自動)</td><td>自動（開始＋処理時間）</td></tr>
     <tr><td>J</td><td><code>C_DONE</code></td><td>完了</td><td>手（ダブルクリックで「済」を入れる・消す。空欄以外なら完了）</td></tr>
-    <tr><td>K</td><td><code>C_CHECK</code></td><td>チェック</td><td>自動（［チェック］で書く）</td></tr>
+    <tr><td>K</td><td><code>C_CHECK</code></td><td>エラー</td><td>自動（［問題を確認］で書く）</td></tr>
   </table></div>
-  <p>完了の行（<code>IsDone(i)</code>）は：チェック列に何も出さない（その行はチェックしない。ほかの行から見た重なりの相手にはなる）／予定シートでは条件付き書式で灰色／予定表では帯を灰色（<code>CLR_DONE</code>）にしてラベルの先頭に「済」、完了どうしの重なりや停止中は赤にしない。</p>
+  <p>完了の行（<code>IsDone(i)</code>）は：エラー列に何も出さない（その行は確認しない。ほかの行から見た重なりの相手にはなる）／予定シートでは条件付き書式で灰色／予定表では帯を灰色（<code>CLR_DONE</code>）にしてラベルの先頭に「済」、完了どうしの重なりや停止中は赤にしない。</p>
   <h3>ボタン・イベントと呼ばれる処理</h3>
   <div class="scroll"><table>
     <tr><th>きっかけ</th><th>マクロ</th><th>中でやること</th></tr>
-    <tr><td>［チェック］</td><td><code>CheckButton</code></td><td><code>CheckAll</code> → <code>DrawGantt</code> → 件数を表示</td></tr>
+    <tr><td>［問題を確認］</td><td><code>CheckButton</code></td><td><code>CheckAll</code> → <code>DrawGantt</code> → 件数を表示</td></tr>
     <tr><td>［予定を更新］</td><td><code>DrawGanttButton</code> → <code>DrawGantt</code></td><td>予定表3枚を描き直す</td></tr>
     <tr><td>［← 前週］／［次週 →］</td><td><code>PrevWeek</code> / <code>NextWeek</code></td><td>表示中の予定表の B2 を ±7日 → <code>DrawGantt</code></td></tr>
     <tr><td>［今日］</td><td><code>GoToday</code></td><td>B2 を空欄に戻す → <code>DrawGantt</code></td></tr>
@@ -184,8 +184,8 @@ html{scroll-behavior:smooth}
 </section>
 
 <section id="s2">
-  <h2><span class="no">02</span>時間の扱い：チェックは実時刻、描画はスロット</h2>
-  <h3>チェックは開始・終了の実際の時刻で比べる</h3>
+  <h2><span class="no">02</span>時間の扱い：確認は実時刻、描画はスロット</h2>
+  <h3>確認は開始・終了の実際の時刻で比べる</h3>
   <p><code>RegisterStarts</code> で、各行の開始・終了を日時（Double）で持ちます。</p>
   <pre>gSd(i) = 開始の日時
 gEd(i) = gSd(i) + 処理時間 / 24     ' 終了</pre>
@@ -218,7 +218,7 @@ gEd(i) = gSd(i) + 処理時間 / 24     ' 終了</pre>
     <tr><td><code>gNJ</code>, <code>gJName()</code>, <code>gJStock()</code></td><td>治具の数・名前・保有数（1未満は1）</td></tr>
     <tr><td><code>gJColor()</code></td><td>治具の色（G 列のセルの塗り。塗りなし＝-1）</td></tr>
     <tr><td><code>gNSt</code>, <code>gStF()</code>, <code>gStS()</code>, <code>gStE()</code>, <code>gStWhy()</code></td><td>炉の停止期間（正しく入っている行だけ）：炉の番号・開始・終了・理由</td></tr>
-    <tr><td><code>gStMsg(1..ST_ROWS)</code></td><td>停止期間の各行の確認メッセージ（Q 列に書く）</td></tr>
+    <tr><td><code>gStMsg(1..ST_ROWS)</code></td><td>停止期間の各行のエラーメッセージ（Q 列に書く）</td></tr>
     <tr><td><code>gWork(t)</code></td><td>スロット t が稼働時間か（始業・終業・土日・休日一覧から作る）</td></tr>
   </table></div>
   <h3>予約から読むもの（i = 予定シートの何行目か。1 = 4行目）</h3>
@@ -228,7 +228,7 @@ gEd(i) = gSd(i) + 処理時間 / 24     ' 終了</pre>
     <tr><td><code>gV(i, 列)</code></td><td>予定シートの値そのまま（<code>gV(i, C_NO)</code> だけは読み込み時に計算し直した No に置き換える）</td></tr>
     <tr><td><code>gF(i)</code> / <code>gJ(i)</code></td><td>炉・治具の番号。0＝空欄、-1＝設定に無い名前</td></tr>
     <tr><td><code>gH(i)</code></td><td>処理時間（h、小数のまま）</td></tr>
-    <tr><td><code>gSd(i)</code> / <code>gEd(i)</code></td><td>開始・終了の日時（チェック用）</td></tr>
+    <tr><td><code>gSd(i)</code> / <code>gEd(i)</code></td><td>開始・終了の日時（確認用）</td></tr>
     <tr><td><code>gS(i)</code> / <code>gE(i)</code></td><td>開始・終了のスロット（描画用。開始が無い行は -1）</td></tr>
   </table></div>
   <p>簡易版にあった <code>gQ</code>（個数）、<code>gRel</code>（取出し）、<code>gFBusy</code>／<code>gJUse</code>（使用状況の表）はありません。自動割付をしないので、空きを探すための表は要らなくなりました。</p>
@@ -236,7 +236,7 @@ gEd(i) = gSd(i) + 処理時間 / 24     ' 終了</pre>
 
 <section id="s4">
   <h2><span class="no">04</span>処理の流れ</h2>
-  <h3>4-1. チェック <code>CheckAll</code></h3>
+  <h3>4-1. 確認 <code>CheckAll</code></h3>
   <pre>LoadSettings            ' 設定と予約を読む
 RegisterStarts          ' 各行の開始・終了を求める
 For 各行 i
@@ -248,11 +248,11 @@ For 各行 i
         炉重複        同じ炉の別の行 k と Overlap(i, k)
         治具重複/不足  下の説明
         納期遅れ      gEd(i) &gt; 納期日の翌日 0:00
-    No・終了・チェック列を書く
+    No・終了・エラー列を書く
 Next
-設定シートの Q 列（停止期間の確認）を書く</pre>
+設定シートの Q 列（停止期間のエラー）を書く</pre>
   <div class="scroll"><table>
-    <tr><th>判定</th><th>条件</th><th>チェック列の表示</th></tr>
+    <tr><th>判定</th><th>条件</th><th>エラー列の表示</th></tr>
     <tr><td>入力不足</td><td>炉・処理時間のどちらかが空</td><td>入力不足</td></tr>
     <tr><td>未登録</td><td><code>gF(i) = -1</code> / <code>gJ(i) = -1</code></td><td>炉が未登録 / 治具が未登録</td></tr>
     <tr><td>停止期間</td><td>同じ炉の停止期間と時間が交わる</td><td>炉停止中(理由)</td></tr>
@@ -335,19 +335,19 @@ gNCol     … 列の数</pre>
   <div class="scroll"><table>
     <tr><th>関数</th><th>説明</th></tr>
     <tr><td><code>CheckButton</code> / <code>DrawGanttButton</code></td><td>ボタン用の入口。<code>gSpeed</code> を0に戻してから本体を呼ぶ</td></tr>
-    <tr><td><code>CheckAndDraw</code></td><td>build.ps1 用（チェック＋描画、メッセージなし）</td></tr>
+    <tr><td><code>CheckAndDraw</code></td><td>build.ps1 用（確認＋描画、メッセージなし）</td></tr>
     <tr><td><code>PrevWeek</code> / <code>NextWeek</code> / <code>GoToday</code></td><td>表示期間を動かす</td></tr>
     <tr><td><code>OnDateDoubleClick</code> / <code>PickDate</code></td><td>日付のセルのダブルクリック → カレンダー（4-4）</td></tr>
     <tr><td><code>OnSheetChange</code></td><td>セルの変更 → No・終了の入れ直し／予定表の描き直し（4-3）</td></tr>
     <tr><td><code>SetQuiet(True)</code> / <code>LastMessage()</code></td><td>テストやビルドのとき、メッセージボックスを出さずに結果の文だけ取る</td></tr>
   </table></div>
-  <h3>チェック・自動入力</h3>
+  <h3>確認・自動入力</h3>
   <div class="scroll"><table>
     <tr><th>関数</th><th>説明</th></tr>
-    <tr><td><code>CheckAll(silent)</code></td><td>チェックの本体（4-1）</td></tr>
+    <tr><td><code>CheckAll(silent)</code></td><td>確認の本体（4-1）</td></tr>
     <tr><td><code>RegisterStarts</code></td><td>各行の開始・終了（実時刻とスロット）を求める</td></tr>
     <tr><td><code>Overlap(p, q)</code></td><td>2件の時間が重なっているか</td></tr>
-    <tr><td><code>AddMsg</code> / <code>RowLabel</code></td><td>チェック文をつなぐ／「No.3」のような名前</td></tr>
+    <tr><td><code>AddMsg</code> / <code>RowLabel</code></td><td>確認文をつなぐ／「No.3」のような名前</td></tr>
     <tr><td><code>RecalcNos</code> / <code>NoValue</code></td><td>No を振り直す／1行の No</td></tr>
     <tr><td><code>RecalcEnds</code> / <code>EndValue</code></td><td>終了を入れ直す／1行の終了</td></tr>
     <tr><td><code>SetCell</code> / <code>Array2</code></td><td>イベントを止めてセルに書く／1セルの値を2次元配列にする</td></tr>
@@ -385,7 +385,7 @@ gNCol     … 列の数</pre>
   <div class="scroll"><table>
     <tr><th>やりたいこと</th><th>直す場所</th></tr>
     <tr><td>予定シートに列を足す</td><td><code>C_*</code> 定数と <code>N_COLS</code>（modMain）、<code>SetupReserve</code> の見出しと幅（modSetup）。<code>OnSheetChange</code> の列の範囲も確認</td></tr>
-    <tr><td>チェックの項目を足す</td><td><code>CheckAll</code> の中で <code>AddMsg msg, "…"</code> を足す</td></tr>
+    <tr><td>確認の項目を足す</td><td><code>CheckAll</code> の中で <code>AddMsg msg, "…"</code> を足す</td></tr>
     <tr><td>終了と次の開始の間に段取り時間を空けたい</td><td><code>Overlap</code> の比較に余裕を足す（例：<code>gEd(q) + 段取り/24</code>）</td></tr>
     <tr><td>治具の使用後に洗浄などの待ち時間を入れる</td><td><code>CheckAll</code> の治具の判定と <code>AssignJigLanes</code> で、終了を待ち時間の分だけ延ばして比べる</td></tr>
     <tr><td>区分けの色を変える</td><td><code>CLR_F_HEAD</code> / <code>CLR_J_HEAD</code> / <code>CLR_P_HEAD</code></td></tr>

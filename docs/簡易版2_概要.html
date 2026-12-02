@@ -147,7 +147,7 @@ td.warn{background:#fff1c2;color:#8a5a00}
 <header style="display:flex;flex-direction:column;gap:10px">
   <span class="mono" style="color:var(--accent);font-size:13px;letter-spacing:.08em">熱処理 試作日程管理 ／ 簡易版2</span>
   <h1>開始を入れれば、重なりを教えてくれる日程表</h1>
-  <p class="lead">簡易版からさらに削った版です。1行が熱処理1回分の予約で、開始は人が入れます。終了は処理時間から自動で出て、［チェック］を押すと炉や治具が重なっている行などにエラーが出ます。自動で並べることはしません。</p>
+  <p class="lead">簡易版からさらに削った版です。1行が熱処理1回分の予約で、開始は人が入れます。終了は処理時間から自動で出て、［問題を確認］を押すと炉や治具が重なっている行などにエラーが出ます。自動で並べることはしません。</p>
 </header>
 
 <section>
@@ -155,8 +155,8 @@ td.warn{background:#fff1c2;color:#8a5a00}
   <div class="policy">
     <div><b>開始は手入力</b><span>いつ炉に入れるかは人が決める。日付と時刻はカレンダーからも選べる。</span></div>
     <div><b>終了は自動</b><span>終了 ＝ 開始 ＋ 処理時間。手で書き換えても元に戻る（No も同じ）。</span></div>
-    <div><b>マクロはチェックと表示だけ</b><span>炉・治具の重なり、停止期間、時間外、納期遅れをチェック列に出し、予定表に描く。自動割付はしない。</span></div>
-    <div><b>シート5枚・VBAは1モジュール</b><span>予約／炉・治具／品番／月間／設定。ボタンは［チェック］［予定を更新］と、表示を動かす［← 前週］［今日］［次週 →］。</span></div>
+    <div><b>マクロは確認と表示だけ</b><span>炉・治具の重なり、停止期間、時間外、納期遅れをエラー列に出し、予定表に描く。自動割付はしない。</span></div>
+    <div><b>シート5枚・VBAは1モジュール</b><span>予定／炉・治具／品番／月間／設定。ボタンは［問題を確認］［予定を更新］と、表示を動かす［← 前週］［今日］［次週 →］。</span></div>
   </div>
 </section>
 
@@ -195,13 +195,13 @@ td.warn{background:#fff1c2;color:#8a5a00}
           <tr><td class="in">焼戻し炉</td><td class="in mono">12/3 17:00</td><td class="in mono">12/3 9:00</td><td class="in">修理</td><td class="ng">終了が開始より前</td></tr>
         </table></div>
       </div>
-      <div class="legend"><span>炉が使えない期間（点検・故障など）は停止期間に時間単位で入れる（同じ炉に何行でも）。ずっと使えないときは停止終了を遠い先の日付に</span><span>確認の列は入力ミスの知らせ（06 を参照）</span><span>色の列（C・G）を塗ると、その色で予定表に描く</span></div>
+      <div class="legend"><span>炉が使えない期間（点検・故障など）は停止期間に時間単位で入れる（同じ炉に何行でも）。ずっと使えないときは停止終了を遠い先の日付に</span><span>エラーの列（Q）は入力ミスの知らせ（06 を参照）</span><span>色の列（C・G）を塗ると、その色で予定表に描く</span></div>
     </div>
 
     <div class="sheet">
-      <div class="sheet-head"><span class="tab">予定</span><b>1行＝熱処理1回</b><span>黄色を入力。No と終了は自動（灰色）。チェック列は［チェック］で書く。終わったら 完了 をダブルクリックで「済」（行が灰色に）</span></div>
+      <div class="sheet-head"><span class="tab">予定</span><b>1行＝熱処理1回</b><span>黄色を入力。No と終了は自動（灰色）。エラー列は［問題を確認］で書く。終わったら 完了 をダブルクリックで「済」（行が灰色に）</span></div>
       <div class="scroll"><table>
-        <tr><th>No</th><th>品番</th><th>処理</th><th>炉 ▼</th><th>治具 ▼</th><th>処理時間(h)</th><th>納期</th><th>開始</th><th>終了(自動)</th><th>完了</th><th>チェック</th></tr>
+        <tr><th>No</th><th>品番</th><th>処理</th><th>炉 ▼</th><th>治具 ▼</th><th>処理時間(h)</th><th>納期</th><th>開始</th><th>終了(自動)</th><th>完了</th><th>エラー</th></tr>
         <tr><td class="gray mono c">1</td><td class="in">A-1001</td><td class="in">焼入れ</td><td class="in">雰囲気炉(N2)</td><td class="in">焼入れラック</td><td class="in c mono">7</td><td class="in mono">11/30</td><td class="in mono">11/24 8:00</td><td class="gray mono">11/24 15:00</td><td class="in c"></td><td class="ng">炉重複(No.3)</td></tr>
         <tr><td class="gray mono c">2</td><td class="in">B-2001</td><td class="in">真空焼入れ</td><td class="in">真空炉1号</td><td class="in">真空トレイ</td><td class="in c mono">12</td><td class="in mono">11/29</td><td class="in mono">11/24 8:00</td><td class="gray mono">11/24 20:00</td><td class="in c"></td><td class=""></td></tr>
         <tr><td class="gray mono c">3</td><td class="in">A-1002</td><td class="in">焼入れ</td><td class="in">雰囲気炉(N2)</td><td class="in">焼入れラック</td><td class="in c mono">7</td><td class="in mono">12/1</td><td class="in mono">11/24 13:00</td><td class="gray mono">11/24 20:00</td><td class="in c"></td><td class="ng">炉重複(No.1)</td></tr>
@@ -244,14 +244,14 @@ td.warn{background:#fff1c2;color:#8a5a00}
   <div class="steps">
     <div><b>登録</b><span>設定シートに炉・治具・保有数・稼働時間・休日を書く（最初だけ）。点検の予定があれば停止期間に</span></div>
     <div><b>入力</b><span>予定シートに品番・炉・治具・処理時間・納期・開始を書く。終了はすぐ出る</span></div>
-    <div><b>チェック</b><span>［チェック］で重なり・停止中・時間外・納期遅れがチェック列に出る</span></div>
-    <div><b>手直し</b><span>エラーの行の開始（または炉）を直して、もう一度［チェック］</span></div>
+    <div><b>確認</b><span>［問題を確認］で重なり・停止中・時間外・納期遅れがエラー列に出る</span></div>
+    <div><b>手直し</b><span>エラーの行の開始（または炉）を直して、もう一度［問題を確認］</span></div>
     <div><b>見る</b><span>炉・治具で混み具合、品番で工程の順番と納期、月間で先の見通し</span></div>
   </div>
 </section>
 
 <section>
-  <h2><span class="no">04</span>チェックの考え方</h2>
+  <h2><span class="no">04</span>確認の考え方</h2>
   <div class="rules">
     <div class="rule"><b>終了 ＝ 開始 ＋ 処理時間</b><span>炉は投入したら夜も連続で動く前提。処理時間は丸めずそのまま（7.5h なら 7.5h）。</span></div>
     <div class="rule"><b>炉と治具は 開始〜終了 の間ふさがる</b><span>取出し待ちは考えない。終了と次の開始がちょうど同じなら重なりではない。</span></div>
@@ -263,7 +263,7 @@ td.warn{background:#fff1c2;color:#8a5a00}
 </section>
 
 <section>
-  <h2><span class="no">05</span>チェック列に出るもの</h2>
+  <h2><span class="no">05</span>エラー列に出るもの</h2>
   <div class="scroll"><table>
     <tr><th>表示</th><th>意味</th></tr>
     <tr><td class="ng">炉重複(No.3)</td><td>同じ炉で No.3 と時間が重なっている</td></tr>
@@ -278,11 +278,11 @@ td.warn{background:#fff1c2;color:#8a5a00}
 </section>
 
 <section>
-  <h2><span class="no">06</span>自動で入る欄と、設定シートの「確認」欄</h2>
+  <h2><span class="no">06</span>自動で入る欄と、設定シートの「エラー」欄</h2>
   <div class="qa">
     <div><b>No・終了（予定シート）</b><span>マクロが値を入れる。手で書き換えたり消したりしても、すぐ元に戻ってメッセージが出る。終了を変えたいときは開始か処理時間を直す。</span></div>
-    <div><b>チェック（予定シート）</b><span>［チェック］を押したときに書き直す。開始・納期をカレンダーで選んだときも自動で更新。手で開始を打ったあとは［チェック］を押す。</span></div>
-    <div><b>確認（設定シートの Q 列）</b><span>炉の停止期間の行が正しく読めたかの知らせ。空欄なら OK。「炉が空欄」「炉が未登録」「開始・終了を日時で」「終了が開始より前」が出た行は、チェックで使われていない（無視されている）ので直す。［チェック］を押すと書き直される。手で入力する欄ではない。</span></div>
+    <div><b>確認（予定シート）</b><span>［問題を確認］を押したときに書き直す。開始・納期をカレンダーで選んだときも自動で更新。手で開始を打ったあとは［問題を確認］を押す。</span></div>
+    <div><b>エラー（設定シートの Q 列）</b><span>炉の停止期間の行が正しく読めたかの知らせ。空欄なら OK。「炉が空欄」「炉が未登録」「開始・終了を日時で」「終了が開始より前」が出た行は、確認で使われていない（無視されている）ので直す。［問題を確認］を押すと書き直される。手で入力する欄ではない。</span></div>
   </div>
 </section>
 
@@ -293,8 +293,8 @@ td.warn{background:#fff1c2;color:#8a5a00}
       <h3>モジュール1つ（modMain）</h3>
       <div class="fn">
         <code>LoadSettings</code><span>設定（炉・治具・停止期間・稼働時間・休日）と予約を読み、配列にする</span>
-        <code>RegisterStarts</code><span>各行の開始・終了を求める（チェックは実時刻、描画は1時間のマス）</span>
-        <code>CheckAll</code><span>【ボタン】重なり・停止中・時間外・納期遅れを判定し、チェック列と確認欄を書く</span>
+        <code>RegisterStarts</code><span>各行の開始・終了を求める（確認は実時刻、描画は1時間のマス）</span>
+        <code>CheckAll</code><span>【ボタン】重なり・停止中・時間外・納期遅れを判定し、エラー列とエラー欄を書く</span>
         <code>DrawGantt</code><span>【ボタン】炉・治具／品番／月間の3枚を塗り直す。夜・休日は BuildColumns で1列に詰める</span>
         <code>OnSheetChange</code><span>セルの変更で No・終了を入れ直す。予定表の B2・B3 なら描き直す</span>
         <code>OnDateDoubleClick</code><span>日付のセルのダブルクリックでカレンダー（frmCalendar）を出す</span>

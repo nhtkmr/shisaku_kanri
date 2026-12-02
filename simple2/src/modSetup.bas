@@ -46,7 +46,7 @@ Private Sub SetupSettings(ByVal ws As Worksheet)
     HeadCells ws.Range("E3:G3"), Array("治具名", "保有数", "色")
     HeadCells ws.Range("H3:I3"), Array("項目", "値")
     HeadCells ws.Range("K3"), Array("休日一覧")
-    HeadCells ws.Range("M3:Q3"), Array("停止する炉", "停止開始", "停止終了", "理由", "確認")
+    HeadCells ws.Range("M3:Q3"), Array("停止する炉", "停止開始", "停止終了", "理由", "エラー")
     ws.Columns("A").ColumnWidth = 16
     ws.Columns("B").ColumnWidth = 14
     ws.Columns("C").ColumnWidth = 5
@@ -108,7 +108,7 @@ Private Sub SetupSettings(ByVal ws As Worksheet)
     ws.Range("N4:O43").NumberFormatLocal = "m/d(aaa) h:mm"
     d = NextWorkday(NextWorkday(NextWorkday(Date)))
     PutRow ws, 4, ST_COL0, Array("真空炉1号", d + TimeSerial(8, 0, 0), d + TimeSerial(17, 0, 0), "定期点検")
-    ws.Range("M45").Value = "※ 停止期間にかかる予約はチェックで「炉停止中」。開始・終了はダブルクリックでカレンダー（時刻は0〜23時）。"
+    ws.Range("M45").Value = "※ 停止期間にかかる予約は［問題を確認］でエラー列に「炉停止中」。開始・終了はダブルクリックでカレンダー（時刻は0〜23時）。Q 列のエラーが出た行は使われません。"
     ws.Range("M45").Font.Size = 9
     ws.Range("M45").Font.Color = RGB(89, 89, 89)
 
@@ -130,8 +130,8 @@ Private Sub SetupReserve(ByVal ws As Worksheet)
     Dim hdr As Variant, w As Variant, i As Long, d0 As Date, d1 As Date, r As Long, last As Long, b As Object
 
     Title ws, "予定（1行＝熱処理1回）", _
-        "黄色を入力（開始も手で入れる）。終了は 開始＋処理時間 で自動（手では変えられません）。入れたら［チェック］で炉・治具の重なりなどをチェック列に出します。納期・開始はダブルクリックでカレンダー。終わったら 完了 をダブルクリックで「済」（行が灰色になり、その行はチェックしません）。"
-    hdr = Array("No", "品番", "処理", "炉", "治具", "処理時間(h)", "納期", "開始", "終了(自動)", "完了", "チェック")
+        "黄色を入力（開始も手で入れる）。終了は 開始＋処理時間 で自動（手では変えられません）。入れたら［問題を確認］で炉・治具の重なりなどをエラー列に出します。納期・開始はダブルクリックでカレンダー。終わったら 完了 をダブルクリックで「済」（行が灰色になり、その行は確認しません）。"
+    hdr = Array("No", "品番", "処理", "炉", "治具", "処理時間(h)", "納期", "開始", "終了(自動)", "完了", "エラー")
     w = Array(5, 10, 11, 14, 13, 8, 11, 14, 14, 6, 40)
     For i = 0 To UBound(hdr)
         ws.Cells(R_HDR, i + 1).Value = hdr(i)
@@ -196,10 +196,10 @@ Private Sub SetupReserve(ByVal ws As Worksheet)
     SampleRow ws, r + 7, "A-1002", "焼戻し", "焼戻し炉", "焼戻しカゴ", 5, d0 + 7, Empty
 
     ' ボタン
-    Set b = ws.Buttons.Add(ws.Cells(1, C_START).Left, 3, 80, 26)
-    b.Caption = "チェック"
+    Set b = ws.Buttons.Add(ws.Cells(1, C_START).Left, 3, 90, 26)
+    b.Caption = "問題を確認"
     b.OnAction = "CheckButton"
-    Set b = ws.Buttons.Add(ws.Cells(1, C_START).Left + 86, 3, 90, 26)
+    Set b = ws.Buttons.Add(ws.Cells(1, C_START).Left + 96, 3, 90, 26)
     b.Caption = "予定を更新"
     b.OnAction = "DrawGanttButton"
     ws.Rows(1).RowHeight = 24
@@ -235,7 +235,7 @@ Private Sub SetupGantt(ByVal ws As Worksheet, ByVal kind As Long)
     ws.Range("A2").Value = "表示開始日"
     ws.Range("A3").Value = "日数"
     ws.Range(G_START_CELL).NumberFormatLocal = "yyyy/m/d"
-    If kind = 2 Then ws.Range(G_DAYS_CELL).Value = 42 Else ws.Range(G_DAYS_CELL).Value = 14
+    If kind = 2 Then ws.Range(G_DAYS_CELL).Value = 42 Else ws.Range(G_DAYS_CELL).Value = 7
     InputFill ws.Range(G_START_CELL & ":" & G_DAYS_CELL)
     ws.Range("A2:A3").Font.Size = 9
     ws.Columns(1).ColumnWidth = 16
