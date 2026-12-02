@@ -148,14 +148,14 @@ html{scroll-behavior:smooth}
   <h3>シートと役割</h3>
   <div class="scroll"><table>
     <tr><th>シート</th><th>定数</th><th>中身</th></tr>
-    <tr><td>予約</td><td><code>SH_RSV</code></td><td>1行＝熱処理1回。3行目が見出し、4行目からデータ</td></tr>
+    <tr><td>予定</td><td><code>SH_RSV</code></td><td>1行＝熱処理1回。3行目が見出し、4行目からデータ</td></tr>
     <tr><td>炉・治具</td><td><code>SH_GANTT</code></td><td>行＝炉と治具。稼働時間は1列＝1時間、夜・休日は1列に詰める</td></tr>
     <tr><td>品番</td><td><code>SH_PGANTT</code></td><td>行＝品番</td></tr>
     <tr><td>月間</td><td><code>SH_MONTH</code></td><td>1列＝1日、行＝炉と品番</td></tr>
     <tr><td>設定</td><td><code>SH_SET</code></td><td>炉（A:B、色 C）、治具（E:F、色 G）、始業・終業など（H:I）、休日一覧（K）、炉の停止期間（M:P、確認 Q）</td></tr>
   </table></div>
   <p>定数名の <code>GANTT</code> は以前のシート名の名残です（シート名だけ変えた）。</p>
-  <h3>予約シートの列</h3>
+  <h3>予定シートの列</h3>
   <div class="scroll"><table>
     <tr><th>列</th><th>定数</th><th>中身</th><th>入力</th></tr>
     <tr><td>A</td><td><code>C_NO</code></td><td>No</td><td>自動（品番のある行の通し番号）</td></tr>
@@ -167,8 +167,10 @@ html{scroll-behavior:smooth}
     <tr><td>G</td><td><code>C_DUE</code></td><td>納期</td><td>手（カレンダー可）</td></tr>
     <tr><td>H</td><td><code>C_START</code></td><td>開始</td><td>手（カレンダー可）</td></tr>
     <tr><td>I</td><td><code>C_END</code></td><td>終了(自動)</td><td>自動（開始＋処理時間）</td></tr>
-    <tr><td>J</td><td><code>C_CHECK</code></td><td>チェック</td><td>自動（［チェック］で書く）</td></tr>
+    <tr><td>J</td><td><code>C_DONE</code></td><td>完了</td><td>手（ダブルクリックで「済」を入れる・消す。空欄以外なら完了）</td></tr>
+    <tr><td>K</td><td><code>C_CHECK</code></td><td>チェック</td><td>自動（［チェック］で書く）</td></tr>
   </table></div>
+  <p>完了の行（<code>IsDone(i)</code>）は：チェック列に何も出さない（その行はチェックしない。ほかの行から見た重なりの相手にはなる）／予定シートでは条件付き書式で灰色／予定表では帯を灰色（<code>CLR_DONE</code>）にしてラベルの先頭に「済」、完了どうしの重なりや停止中は赤にしない。</p>
   <h3>ボタン・イベントと呼ばれる処理</h3>
   <div class="scroll"><table>
     <tr><th>きっかけ</th><th>マクロ</th><th>中でやること</th></tr>
@@ -177,7 +179,7 @@ html{scroll-behavior:smooth}
     <tr><td>［← 前週］／［次週 →］</td><td><code>PrevWeek</code> / <code>NextWeek</code></td><td>表示中の予定表の B2 を ±7日 → <code>DrawGantt</code></td></tr>
     <tr><td>［今日］</td><td><code>GoToday</code></td><td>B2 を空欄に戻す → <code>DrawGantt</code></td></tr>
     <tr><td>日付のセルをダブルクリック</td><td>各シートの <code>Worksheet_BeforeDoubleClick</code> → <code>OnDateDoubleClick</code></td><td>カレンダーを出して値を書く（4-4）</td></tr>
-    <tr><td>セルを書き換えた</td><td>各シートの <code>Worksheet_Change</code> → <code>OnSheetChange</code></td><td>予約：No・終了を入れ直す。予定表：B2・B3 なら描き直す（4-3）</td></tr>
+    <tr><td>セルを書き換えた</td><td>各シートの <code>Worksheet_Change</code> → <code>OnSheetChange</code></td><td>予定：No・終了を入れ直す。予定表：B2・B3 なら描き直す（4-3）</td></tr>
   </table></div>
 </section>
 
@@ -199,7 +201,7 @@ gEd(i) = gSd(i) + 処理時間 / 24     ' 終了</pre>
     <tr><td><code>IsWorkTime(t)</code></td><td>その1時間が稼働時間か（<code>gWork(t)</code> を見るだけ）</td></tr>
   </table></div>
   <p><code>gS(i)</code>（開始スロット）と <code>gE(i)</code>（終了スロット）は描画用です。8:00〜15:30 の予約は、スロットでは 8〜16（15時台のマスまで塗る）になります。</p>
-  <p>基準日 <code>gBase</code> は、予約シートの開始・納期と今日・表示開始日のうち一番早い日です。期間 <code>gSlots</code> は一番遅い日（開始＋処理時間も含む）の120日先までです（<code>LoadSettings</code>）。</p>
+  <p>基準日 <code>gBase</code> は、予定シートの開始・納期と今日・表示開始日のうち一番早い日です。期間 <code>gSlots</code> は一番遅い日（開始＋処理時間も含む）の120日先までです（<code>LoadSettings</code>）。</p>
   <h3>1件の予約が占める時間</h3>
   <pre>開始 ──処理時間──▶ 終了
    炉と治具は 開始〜終了 の間ふさがる（取出し待ちはない）</pre>
@@ -219,11 +221,11 @@ gEd(i) = gSd(i) + 処理時間 / 24     ' 終了</pre>
     <tr><td><code>gStMsg(1..ST_ROWS)</code></td><td>停止期間の各行の確認メッセージ（Q 列に書く）</td></tr>
     <tr><td><code>gWork(t)</code></td><td>スロット t が稼働時間か（始業・終業・土日・休日一覧から作る）</td></tr>
   </table></div>
-  <h3>予約から読むもの（i = 予約シートの何行目か。1 = 4行目）</h3>
+  <h3>予約から読むもの（i = 予定シートの何行目か。1 = 4行目）</h3>
   <div class="scroll"><table>
     <tr><th>変数</th><th>中身</th></tr>
     <tr><td><code>gN</code></td><td>予約の行数（最後に何か書いてある行まで。No・終了の列は見ない）</td></tr>
-    <tr><td><code>gV(i, 列)</code></td><td>予約シートの値そのまま（<code>gV(i, C_NO)</code> だけは読み込み時に計算し直した No に置き換える）</td></tr>
+    <tr><td><code>gV(i, 列)</code></td><td>予定シートの値そのまま（<code>gV(i, C_NO)</code> だけは読み込み時に計算し直した No に置き換える）</td></tr>
     <tr><td><code>gF(i)</code> / <code>gJ(i)</code></td><td>炉・治具の番号。0＝空欄、-1＝設定に無い名前</td></tr>
     <tr><td><code>gH(i)</code></td><td>処理時間（h、小数のまま）</td></tr>
     <tr><td><code>gSd(i)</code> / <code>gEd(i)</code></td><td>開始・終了の日時（チェック用）</td></tr>
@@ -289,10 +291,10 @@ gNCol     … 列の数</pre>
     <tr><th>もの</th><th>描き方</th></tr>
     <tr><td>炉の重なり</td><td>本当に重なっている2件（<code>Overlap</code>）の、重なっている時間だけ赤＋「重複!」</td></tr>
     <tr><td>炉の停止期間</td><td>停止の時間を灰色の斜線＋「停止：理由」。そこに入っている予約は赤＋「停止中!」</td></tr>
-    <tr><td>治具の不足</td><td>保有数を超えたレーン（「治具 不足」の行）を赤</td></tr>
+    <tr><td>治具の不足</td><td>保有数を超えたレーン（「不足」の行）を赤</td></tr>
   </table></div>
   <h3 style="font-size:15px">治具の行：<code>AssignJigLanes</code></h3>
-  <p>治具は保有数の分だけ行（レーン）を作ります。表示期間にかかる予約を開始の早い順に並べ、1件ずつ空いているレーン（前の予約の終了が済んでいるもの）に入れます。保有数で足りないとレーンが増え、増えた分が「治具 不足」の行になります。空きの判定は実時刻（<code>gSd</code> / <code>gEd</code>）で行うので、ちょうど入れ替わる予約は同じレーンに入ります。結果は <code>jN(治具)</code> ＝ 行数、<code>lanes(i)</code> ＝ 予約 i のレーン番号です。</p>
+  <p>治具は保有数の分だけ行（レーン）を作ります。表示期間にかかる予約を開始の早い順に並べ、1件ずつ空いているレーン（前の予約の終了が済んでいるもの）に入れます。保有数で足りないとレーンが増え、増えた分が「不足」の行になります。空きの判定は実時刻（<code>gSd</code> / <code>gEd</code>）で行うので、ちょうど入れ替わる予約は同じレーンに入ります。結果は <code>jN(治具)</code> ＝ 行数、<code>lanes(i)</code> ＝ 予約 i のレーン番号です。</p>
   <h3 style="font-size:15px">月間：<code>DrawMonth</code></h3>
   <p>1列＝1日です。日ごとに、その日にかかる予約を集めます。</p>
   <ul style="margin:0;padding-left:22px"><li>炉の行：その日に処理する予約の品番を「/」でつなぐ。その日の予約どうしが重なる、または停止期間に入っていれば赤。停止期間にかかる日は、予約がなければ斜線＋「停止」</li><li>品番の行：その日の処理名。納期日のセルに赤い右罫線。納期遅れは赤字</li></ul>
@@ -300,9 +302,9 @@ gNCol     … 列の数</pre>
   <p>各シートの <code>Worksheet_Change</code>（build.ps1 が入れる）から呼ばれます。</p>
   <div class="scroll"><table>
     <tr><th>シート</th><th>変わったところ</th><th>すること</th></tr>
-    <tr><td>予約</td><td>No・品番の列、行の挿入・削除</td><td><code>RecalcNos</code>：4行目から最後のデータ行まで No を振り直す</td></tr>
-    <tr><td>予約</td><td>処理時間〜終了の列</td><td><code>RecalcEnds</code>：その行の終了を 開始＋処理時間 で入れ直す</td></tr>
-    <tr><td>予約</td><td>No だけ・終了だけを手で書き換えた</td><td>上で元に戻したうえで「自動で入ります」とメッセージ</td></tr>
+    <tr><td>予定</td><td>No・品番の列、行の挿入・削除</td><td><code>RecalcNos</code>：4行目から最後のデータ行まで No を振り直す</td></tr>
+    <tr><td>予定</td><td>処理時間〜終了の列</td><td><code>RecalcEnds</code>：その行の終了を 開始＋処理時間 で入れ直す</td></tr>
+    <tr><td>予定</td><td>No だけ・終了だけを手で書き換えた</td><td>上で元に戻したうえで「自動で入ります」とメッセージ</td></tr>
     <tr><td>炉・治具／品番／月間</td><td>B2 か B3</td><td><code>DrawGantt True</code>（Enter だけで描き直す）</td></tr>
   </table></div>
   <p>マクロ自身がセルに書いたときにまた <code>Worksheet_Change</code> が走らないよう、書く前に <code>Application.EnableEvents = False</code> にします（<code>SetCell</code>、<code>RecalcNos</code>、<code>RecalcEnds</code>、そして <code>SpeedOn</code> / <code>SpeedOff</code>）。</p>
@@ -316,8 +318,8 @@ gNCol     … 列の数</pre>
       → 種類に応じて CheckAll + DrawGantt / DrawGantt True</pre>
   <div class="scroll"><table>
     <tr><th>対象のセル</th><th>時刻</th><th>書いたあと</th></tr>
-    <tr><td>予約の納期（G 列）</td><td>なし</td><td><code>CheckAll</code> → <code>DrawGantt</code></td></tr>
-    <tr><td>予約の開始（H 列）</td><td>始業〜終業の1時間刻み</td><td><code>CheckAll</code> → <code>DrawGantt</code></td></tr>
+    <tr><td>予定の納期（G 列）</td><td>なし</td><td><code>CheckAll</code> → <code>DrawGantt</code></td></tr>
+    <tr><td>予定の開始（H 列）</td><td>始業〜終業の1時間刻み</td><td><code>CheckAll</code> → <code>DrawGantt</code></td></tr>
     <tr><td>設定の休日一覧（K4:K203）</td><td>なし</td><td>なにもしない</td></tr>
     <tr><td>設定の停止開始・停止終了（N・O 列）</td><td>0〜23時</td><td><code>CheckAll</code> → <code>DrawGantt</code></td></tr>
     <tr><td>予定表3枚の B2</td><td>なし</td><td><code>DrawGantt True</code></td></tr>
@@ -360,7 +362,7 @@ gNCol     … 列の数</pre>
     <tr><td><code>BuildColumns</code> / <code>ColOf</code> / <code>FirstSlotOfCol</code></td><td>スロットと列の対応表（夜・休日を詰める）</td></tr>
     <tr><td><code>AssignJigLanes</code></td><td>治具のレーン割り当て</td></tr>
     <tr><td><code>PaintBar</code></td><td>1件分のバーを描く</td></tr>
-    <tr><td><code>PartNote</code></td><td>品番の行の B 列（「2件 納期11/26」）</td></tr>
+    <tr><td><code>PartNote</code></td><td>品番の行の B 列（「全2件・未完1件 納期11/26」。納期は未完の中で一番早いもの）</td></tr>
     <tr><td><code>DueEnd(i)</code></td><td>納期日の終わり（翌日 0:00）</td></tr>
     <tr><td><code>DayHasWork</code></td><td>その日に稼働時間があるか（休日判定）</td></tr>
     <tr><td><code>FurnColor</code> / <code>JigColor</code> / <code>CellFill</code> / <code>RowColor</code></td><td>予約の色（設定シートの塗り、塗りなしなら自動の色）</td></tr>
@@ -382,7 +384,7 @@ gNCol     … 列の数</pre>
   <h2><span class="no">06</span>よくある直し方</h2>
   <div class="scroll"><table>
     <tr><th>やりたいこと</th><th>直す場所</th></tr>
-    <tr><td>予約シートに列を足す</td><td><code>C_*</code> 定数と <code>N_COLS</code>（modMain）、<code>SetupReserve</code> の見出しと幅（modSetup）。<code>OnSheetChange</code> の列の範囲も確認</td></tr>
+    <tr><td>予定シートに列を足す</td><td><code>C_*</code> 定数と <code>N_COLS</code>（modMain）、<code>SetupReserve</code> の見出しと幅（modSetup）。<code>OnSheetChange</code> の列の範囲も確認</td></tr>
     <tr><td>チェックの項目を足す</td><td><code>CheckAll</code> の中で <code>AddMsg msg, "…"</code> を足す</td></tr>
     <tr><td>終了と次の開始の間に段取り時間を空けたい</td><td><code>Overlap</code> の比較に余裕を足す（例：<code>gEd(q) + 段取り/24</code>）</td></tr>
     <tr><td>治具の使用後に洗浄などの待ち時間を入れる</td><td><code>CheckAll</code> の治具の判定と <code>AssignJigLanes</code> で、終了を待ち時間の分だけ延ばして比べる</td></tr>

@@ -165,7 +165,7 @@ td.warn{background:#fff1c2;color:#8a5a00}
   <div class="sheets">
 
     <div class="sheet">
-      <div class="sheet-head"><span class="tab">設定</span><b>炉・治具・稼働時間・炉の停止期間を登録</b><span>炉と治具は予約シートのプルダウンになる</span></div>
+      <div class="sheet-head"><span class="tab">設定</span><b>炉・治具・稼働時間・炉の停止期間を登録</b><span>炉と治具は予定シートのプルダウンになる</span></div>
       <div class="mini">
         <div><h3>炉（A〜C）</h3><div class="scroll"><table>
           <tr><th>炉名</th><th>メモ</th></tr>
@@ -199,17 +199,17 @@ td.warn{background:#fff1c2;color:#8a5a00}
     </div>
 
     <div class="sheet">
-      <div class="sheet-head"><span class="tab">予約</span><b>1行＝熱処理1回</b><span>黄色を入力。No と終了は自動（灰色）。チェック列は［チェック］で書く</span></div>
+      <div class="sheet-head"><span class="tab">予定</span><b>1行＝熱処理1回</b><span>黄色を入力。No と終了は自動（灰色）。チェック列は［チェック］で書く。終わったら 完了 をダブルクリックで「済」（行が灰色に）</span></div>
       <div class="scroll"><table>
-        <tr><th>No</th><th>品番</th><th>処理</th><th>炉 ▼</th><th>治具 ▼</th><th>処理時間(h)</th><th>納期</th><th>開始</th><th>終了(自動)</th><th>チェック</th></tr>
-        <tr><td class="gray mono c">1</td><td class="in">A-1001</td><td class="in">焼入れ</td><td class="in">雰囲気炉(N2)</td><td class="in">焼入れラック</td><td class="in c mono">7</td><td class="in mono">11/30</td><td class="in mono">11/24 8:00</td><td class="gray mono">11/24 15:00</td><td class="ng">炉重複(No.3)</td></tr>
-        <tr><td class="gray mono c">2</td><td class="in">B-2001</td><td class="in">真空焼入れ</td><td class="in">真空炉1号</td><td class="in">真空トレイ</td><td class="in c mono">12</td><td class="in mono">11/29</td><td class="in mono">11/24 8:00</td><td class="gray mono">11/24 20:00</td><td class=""></td></tr>
-        <tr><td class="gray mono c">3</td><td class="in">A-1002</td><td class="in">焼入れ</td><td class="in">雰囲気炉(N2)</td><td class="in">焼入れラック</td><td class="in c mono">7</td><td class="in mono">12/1</td><td class="in mono">11/24 13:00</td><td class="gray mono">11/24 20:00</td><td class="ng">炉重複(No.1)</td></tr>
-        <tr><td class="gray mono c">4</td><td class="in">A-1001</td><td class="in">焼戻し</td><td class="in">焼戻し炉</td><td class="in">焼戻しカゴ</td><td class="in c mono">5</td><td class="in mono">11/30</td><td class="in mono">11/24 15:00</td><td class="gray mono">11/24 20:00</td><td class=""></td></tr>
-        <tr><td class="gray mono c">5</td><td class="in">C-3001</td><td class="in">焼鈍</td><td class="in">真空炉1号</td><td class="in">真空トレイ</td><td class="in c mono">10</td><td class="in mono">11/26</td><td class="in mono">11/25 8:00</td><td class="gray mono">11/25 18:00</td><td class=""></td></tr>
-        <tr><td class="gray mono c">6</td><td class="in">B-2001</td><td class="in">焼戻し</td><td class="in">焼戻し炉</td><td class="in">焼戻しカゴ</td><td class="in c mono">4</td><td class="in mono">11/30</td><td class="in mono">11/25 9:00</td><td class="gray mono">11/25 13:00</td><td class=""></td></tr>
-        <tr><td class="gray mono c">7</td><td class="in">D-4001</td><td class="in">浸炭</td><td class="in">雰囲気炉(N2)</td><td class="in">焼入れラック</td><td class="in c mono">16</td><td class="in mono">12/2</td><td class="in mono">11/25 8:00</td><td class="gray mono">11/26 0:00</td><td class=""></td></tr>
-        <tr><td class="gray mono c">8</td><td class="in">A-1002</td><td class="in">焼戻し</td><td class="in">焼戻し炉</td><td class="in">焼戻しカゴ</td><td class="in c mono">5</td><td class="in mono">12/1</td><td class="in mono"></td><td class="gray mono"></td><td class="warn">開始未入力</td></tr>
+        <tr><th>No</th><th>品番</th><th>処理</th><th>炉 ▼</th><th>治具 ▼</th><th>処理時間(h)</th><th>納期</th><th>開始</th><th>終了(自動)</th><th>完了</th><th>チェック</th></tr>
+        <tr><td class="gray mono c">1</td><td class="in">A-1001</td><td class="in">焼入れ</td><td class="in">雰囲気炉(N2)</td><td class="in">焼入れラック</td><td class="in c mono">7</td><td class="in mono">11/30</td><td class="in mono">11/24 8:00</td><td class="gray mono">11/24 15:00</td><td class="in c"></td><td class="ng">炉重複(No.3)</td></tr>
+        <tr><td class="gray mono c">2</td><td class="in">B-2001</td><td class="in">真空焼入れ</td><td class="in">真空炉1号</td><td class="in">真空トレイ</td><td class="in c mono">12</td><td class="in mono">11/29</td><td class="in mono">11/24 8:00</td><td class="gray mono">11/24 20:00</td><td class="in c"></td><td class=""></td></tr>
+        <tr><td class="gray mono c">3</td><td class="in">A-1002</td><td class="in">焼入れ</td><td class="in">雰囲気炉(N2)</td><td class="in">焼入れラック</td><td class="in c mono">7</td><td class="in mono">12/1</td><td class="in mono">11/24 13:00</td><td class="gray mono">11/24 20:00</td><td class="in c"></td><td class="ng">炉重複(No.1)</td></tr>
+        <tr><td class="gray mono c">4</td><td class="in">A-1001</td><td class="in">焼戻し</td><td class="in">焼戻し炉</td><td class="in">焼戻しカゴ</td><td class="in c mono">5</td><td class="in mono">11/30</td><td class="in mono">11/24 15:00</td><td class="gray mono">11/24 20:00</td><td class="in c"></td><td class=""></td></tr>
+        <tr><td class="gray mono c">5</td><td class="in">C-3001</td><td class="in">焼鈍</td><td class="in">真空炉1号</td><td class="in">真空トレイ</td><td class="in c mono">10</td><td class="in mono">11/26</td><td class="in mono">11/25 8:00</td><td class="gray mono">11/25 18:00</td><td class="in c"></td><td class=""></td></tr>
+        <tr><td class="gray mono c">6</td><td class="in">B-2001</td><td class="in">焼戻し</td><td class="in">焼戻し炉</td><td class="in">焼戻しカゴ</td><td class="in c mono">4</td><td class="in mono">11/30</td><td class="in mono">11/25 9:00</td><td class="gray mono">11/25 13:00</td><td class="in c"></td><td class=""></td></tr>
+        <tr><td class="gray mono c">7</td><td class="in">D-4001</td><td class="in">浸炭</td><td class="in">雰囲気炉(N2)</td><td class="in">焼入れラック</td><td class="in c mono">16</td><td class="in mono">12/2</td><td class="in mono">11/25 8:00</td><td class="gray mono">11/26 0:00</td><td class="in c"></td><td class=""></td></tr>
+        <tr><td class="gray mono c">8</td><td class="in">A-1002</td><td class="in">焼戻し</td><td class="in">焼戻し炉</td><td class="in">焼戻しカゴ</td><td class="in c mono">5</td><td class="in mono">12/1</td><td class="in mono"></td><td class="gray mono"></td><td class="in c"></td><td class="warn">開始未入力</td></tr>
       </table></div>
       <div class="legend"><span><i style="background:var(--input)"></i>手入力（納期・開始はダブルクリックでカレンダー）</span><span><i style="background:var(--off)"></i>自動（手で変えても戻る）</span><span><i style="background:var(--ng-soft)"></i>問題あり</span><span><i style="background:#fff1c2"></i>開始未入力</span></div>
     </div>
@@ -220,7 +220,7 @@ td.warn{background:#fff1c2;color:#8a5a00}
       <div class="scroll" style="padding:12px 16px">
         <div class="gantt" id="gantt"></div>
       </div>
-      <div class="legend"><span>塗り＝処理中（開始〜終了）</span><span>灰色＝夜・休日</span><span>斜線＝炉の停止期間</span><span>赤＝炉の重なり・停止中の予約・治具不足</span><span>治具は保有数の分だけ行を分け、使っている品番を出す（足りない分は「治具 不足」の行）</span></div>
+      <div class="legend"><span>塗り＝処理中（開始〜終了）</span><span>灰色＝夜・休日</span><span>斜線＝炉の停止期間</span><span>赤＝炉の重なり・停止中の予約・治具不足</span><span>治具は保有数の分だけ行を分け、使っている品番を出す（足りない分は「不足」の行）</span></div>
     </div>
 
     <div class="sheet">
@@ -243,7 +243,7 @@ td.warn{background:#fff1c2;color:#8a5a00}
   <h2><span class="no">03</span>使い方の流れ</h2>
   <div class="steps">
     <div><b>登録</b><span>設定シートに炉・治具・保有数・稼働時間・休日を書く（最初だけ）。点検の予定があれば停止期間に</span></div>
-    <div><b>入力</b><span>予約シートに品番・炉・治具・処理時間・納期・開始を書く。終了はすぐ出る</span></div>
+    <div><b>入力</b><span>予定シートに品番・炉・治具・処理時間・納期・開始を書く。終了はすぐ出る</span></div>
     <div><b>チェック</b><span>［チェック］で重なり・停止中・時間外・納期遅れがチェック列に出る</span></div>
     <div><b>手直し</b><span>エラーの行の開始（または炉）を直して、もう一度［チェック］</span></div>
     <div><b>見る</b><span>炉・治具で混み具合、品番で工程の順番と納期、月間で先の見通し</span></div>
@@ -280,8 +280,8 @@ td.warn{background:#fff1c2;color:#8a5a00}
 <section>
   <h2><span class="no">06</span>自動で入る欄と、設定シートの「確認」欄</h2>
   <div class="qa">
-    <div><b>No・終了（予約シート）</b><span>マクロが値を入れる。手で書き換えたり消したりしても、すぐ元に戻ってメッセージが出る。終了を変えたいときは開始か処理時間を直す。</span></div>
-    <div><b>チェック（予約シート）</b><span>［チェック］を押したときに書き直す。開始・納期をカレンダーで選んだときも自動で更新。手で開始を打ったあとは［チェック］を押す。</span></div>
+    <div><b>No・終了（予定シート）</b><span>マクロが値を入れる。手で書き換えたり消したりしても、すぐ元に戻ってメッセージが出る。終了を変えたいときは開始か処理時間を直す。</span></div>
+    <div><b>チェック（予定シート）</b><span>［チェック］を押したときに書き直す。開始・納期をカレンダーで選んだときも自動で更新。手で開始を打ったあとは［チェック］を押す。</span></div>
     <div><b>確認（設定シートの Q 列）</b><span>炉の停止期間の行が正しく読めたかの知らせ。空欄なら OK。「炉が空欄」「炉が未登録」「開始・終了を日時で」「終了が開始より前」が出た行は、チェックで使われていない（無視されている）ので直す。［チェック］を押すと書き直される。手で入力する欄ではない。</span></div>
   </div>
 </section>

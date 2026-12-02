@@ -3,7 +3,7 @@ Option Explicit
 '==========================================================
 ' 試作日程 簡易版2（1行 = 熱処理1回）
 '   設定シート : 炉・治具・稼働時間・休日を登録
-'   予約シート : 予約と開始を手で入力 →［チェック］
+'   予定シート : 予約と開始を手で入力 →［チェック］。終わったら 完了 に「済」
 '   予定表     : ［予定を更新］（炉・治具 / 品番 / 月間）
 '
 '   終了 = 開始 + 処理時間（マクロが値で入れる。終了を手で書き換えても計算し直して戻す）
@@ -15,7 +15,7 @@ Option Explicit
 '==========================================================
 
 Public Const SH_SET As String = "設定"
-Public Const SH_RSV As String = "予約"
+Public Const SH_RSV As String = "予定"
 Public Const SH_GANTT As String = "炉・治具"
 Public Const SH_PGANTT As String = "品番"
 Public Const SH_MONTH As String = "月間"
@@ -28,7 +28,7 @@ Public Const S_HOLROWS As Long = 200
 Public Const ST_COL0 As Long = 13
 Public Const ST_ROWS As Long = 40
 
-' 予約シート（3行目が見出し、4行目からデータ）
+' 予定シート（3行目が見出し、4行目からデータ）
 Public Const R_HDR As Long = 3
 Public Const R_ROW0 As Long = 4
 Public Const C_NO As Long = 1
@@ -40,8 +40,9 @@ Public Const C_HOURS As Long = 6
 Public Const C_DUE As Long = 7
 Public Const C_START As Long = 8
 Public Const C_END As Long = 9
-Public Const C_CHECK As Long = 10
-Public Const N_COLS As Long = 10
+Public Const C_DONE As Long = 10      ' 完了（空欄以外 = 完了。ダブルクリックで「済」を入れる・消す）
+Public Const C_CHECK As Long = 11
+Public Const N_COLS As Long = 11
 
 ' ガントシート
 ' 1行目 = ボタン（A〜B 列は固定なので横にスクロールしても動かない）
@@ -59,6 +60,8 @@ Private Const M_MAXDAYS As Long = 92
 Private Const CLR_F_HEAD As Long = 16446186     ' RGB(234, 242, 250)  炉
 Private Const CLR_J_HEAD As Long = 15134973     ' RGB(253, 240, 230)  治具
 Private Const CLR_P_HEAD As Long = 15267309     ' RGB(237, 245, 232)  品番
+' 完了した予約の帯の色（灰色）
+Private Const CLR_DONE As Long = 12632256       ' RGB(192, 192, 192)
 
 ' 時刻の比較の誤差（30秒）。終了と次の開始がぴったりなら重なりにしない
 Private Const EPS As Double = 30# / 86400#
@@ -90,7 +93,7 @@ Private gStWhy() As String    ' 理由
 Private gStMsg() As String    ' 設定シートの停止期間の各行の確認（1..ST_ROWS）
 
 Private gN As Long            ' 予約の行数
-Private gV As Variant         ' 予約シートの値 (1..gN, 1..N_COLS)
+Private gV As Variant         ' 予定シートの値 (1..gN, 1..N_COLS)
 Private gF() As Long          ' 炉の番号  0=空欄 / -1=未登録
 Private gJ() As Long          ' 治具の番号 0=空欄 / -1=未登録
 Private gH() As Double        ' 処理時間(h)
@@ -111,7 +114,7 @@ Public Sub CheckButton()
     If n = 0 Then
         Notify "チェック完了：問題はありません。"
     Else
-        Notify "チェック完了：問題が " & n & " 件あります。予約シートのチェック列を見てください。", vbExclamation
+        Notify "チェック完了：問題が " & n & " 件あります。予定シートのチェック列を見てください。", vbExclamation
     End If
 End Sub
 
@@ -187,7 +190,7 @@ Public Function CheckAll(Optional ByVal silent As Boolean = True) As Long
     For i = 1 To gN
         r = R_ROW0 + i - 1
         msg = ""
-        If Not RowBlank(i) Then
+        If Not RowBlank(i) And Not IsDone(i) Then    ' 完了した行はチェックしない
             If gF(i) = 0 Or gH(i) <= 0 Then AddMsg msg, "入力不足"
             If gF(i) = -1 Then AddMsg msg, "炉が未登録"
             If gJ(i) = -1 Then AddMsg msg, "治具が未登録"
@@ -376,7 +379,7 @@ End Sub
 
 '==========================================================
 ' セルを手で書き換えたとき（各シートの Worksheet_Change から呼ぶ。build.ps1 が入れる）
-'   予約シート : 処理時間・開始・終了 が変わったら、その行の終了を計算し直す
+'   予定シート : 処理時間・開始・終了 が変わったら、その行の終了を計算し直す
 '                （終了を手で書き換えても、すぐ 開始＋処理時間 に戻る）
 '                No・品番 が変わったり行を挿入・削除したら、No を振り直す
 '                （No を手で書き換えても、すぐ戻る）
@@ -602,7 +605,7 @@ Private Function DrawSheet(ByVal sheetName As String, ByVal parts As Boolean) As
     ReDim jRow(1 To MaxL(gNJ, 1))
     Set pRow = CreateObject("Scripting.Dictionary")
     If parts Then
-        ' 品番（予約シートに出てくる順）
+        ' 品番（予定シートに出てくる順）
         For i = 1 To gN
             nm = NzStr(gV(i, C_PART))
             If nm <> "" Then
@@ -621,7 +624,6 @@ Private Function DrawSheet(ByVal sheetName As String, ByVal parts As Boolean) As
         For f = 1 To gNF
             fRow(f) = r
             ws.Cells(r, 1).Value = gFName(f)
-            ws.Cells(r, 2).Value = "炉"
             r = r + 1
         Next f
         ' 炉と治具の間は1行あける
@@ -636,9 +638,9 @@ Private Function DrawSheet(ByVal sheetName As String, ByVal parts As Boolean) As
             For k = 1 To jN(j)
                 If k = 1 Then ws.Cells(r, 1).Value = gJName(j)
                 If k <= gJStock(j) Then
-                    ws.Cells(r, 2).Value = "治具 " & k & "/" & gJStock(j)
+                    ws.Cells(r, 2).Value = "'" & k & "/" & gJStock(j)   ' 先頭の ' は日付に変わらないように
                 Else
-                    ws.Cells(r, 2).Value = "治具 不足"
+                    ws.Cells(r, 2).Value = "不足"
                     ws.Cells(r, 2).Font.Color = RGB(192, 0, 0)
                     ws.Cells(r, 2).Font.Bold = True
                 End If
@@ -693,8 +695,12 @@ Private Function DrawSheet(ByVal sheetName As String, ByVal parts As Boolean) As
                 If IsDateV(gV(i, C_DUE)) Then late = (gEd(i) > DueEnd(i) + EPS)
                 lbl = RowLabel(i) & " " & NzStr(gV(i, C_PROC)) & " [炉]" & NzStr(gV(i, C_FURN))
                 If NzStr(gV(i, C_JIG)) <> "" Then lbl = lbl & " [治具]" & NzStr(gV(i, C_JIG))
+                If IsDone(i) Then
+                    lbl = "済 " & lbl
+                    late = False
+                End If
                 If late Then lbl = lbl & " 納期遅れ"
-                PaintBar ws, pRow(nm), i, s0, nC, lbl, late, FurnColor(i)
+                PaintBar ws, pRow(nm), i, s0, nC, lbl, late, BarColor(i)
             End If
         Next i
     Else
@@ -717,7 +723,7 @@ Private Function DrawSheet(ByVal sheetName As String, ByVal parts As Boolean) As
         '--- 炉の行：予約 ---
         For i = 1 To gN
             If gS(i) >= 0 And gF(i) > 0 Then
-                PaintBar ws, fRow(gF(i)), i, s0, nC, RowLabel(i) & " " & NzStr(gV(i, C_PART)) & " " & NzStr(gV(i, C_PROC)), False, FurnColor(i)
+                PaintBar ws, fRow(gF(i)), i, s0, nC, DonePrefix(i) & RowLabel(i) & " " & NzStr(gV(i, C_PART)) & " " & NzStr(gV(i, C_PROC)), False, BarColor(i)
             End If
         Next i
 
@@ -725,7 +731,7 @@ Private Function DrawSheet(ByVal sheetName As String, ByVal parts As Boolean) As
         For i = 1 To gN - 1
             If gS(i) >= 0 And gF(i) > 0 Then
                 For q = i + 1 To gN
-                    If gF(q) = gF(i) Then
+                    If gF(q) = gF(i) And Not (IsDone(i) And IsDone(q)) Then
                         If Overlap(i, q) Then
                             a = MaxL(MaxL(SlotFloor(MaxD(gSd(i), gSd(q))), s0) - s0, 0)
                             b = MinL(SlotCeil(MinD(gEd(i), gEd(q))), s0 + nC) - s0 - 1
@@ -744,9 +750,9 @@ Private Function DrawSheet(ByVal sheetName As String, ByVal parts As Boolean) As
             End If
         Next i
 
-        '--- 停止期間に入っている予約（赤、「停止中!」）---
+        '--- 停止期間に入っている予約（赤、「停止中!」。完了した予約は除く）---
         For i = 1 To gN
-            If gS(i) >= 0 And gF(i) > 0 Then
+            If gS(i) >= 0 And gF(i) > 0 And Not IsDone(i) Then
                 For k = 1 To gNSt
                     If gStF(k) = gF(i) And gSd(i) < gStE(k) - EPS And gStS(k) < gEd(i) - EPS Then
                         a = MaxL(SlotFloor(MaxD(gSd(i), gStS(k))), s0) - s0
@@ -771,7 +777,8 @@ Private Function DrawSheet(ByVal sheetName As String, ByVal parts As Boolean) As
                 j = gJ(i)
                 k = lanes(i)
                 rr = jRow(j) + k - 1
-                PaintBar ws, rr, i, s0, nC, RowLabel(i) & " " & NzStr(gV(i, C_PART)), False, JigColor(i)
+                If IsDone(i) Then x = CLR_DONE Else x = JigColor(i)
+                PaintBar ws, rr, i, s0, nC, DonePrefix(i) & RowLabel(i) & " " & NzStr(gV(i, C_PART)), False, x
                 If k > gJStock(j) Then
                     a = MaxL(gS(i), s0) - s0
                     b = MinL(gE(i), s0 + nC) - s0 - 1
@@ -880,7 +887,7 @@ Private Function DrawMonth() As Boolean
     Dim f As Long, i As Long, k As Long, d As Long, c As Long, r As Long, lastR As Long
     Dim fr0 As Long, secP As Long
     Dim pRow As Object, nm As String, txt As String
-    Dim clash As Boolean, late As Boolean, lastC As Long, dd As Date
+    Dim clash As Boolean, late As Boolean, allDone As Boolean, lastC As Long, dd As Date
     Dim hit() As Long, nh As Long, a As Long, b As Long
 
     Set ws = ThisWorkbook.Worksheets(SH_MONTH)
@@ -927,7 +934,6 @@ Private Function DrawMonth() As Boolean
     fr0 = G_ROW0 + 1
     For f = 1 To gNF
         ws.Cells(fr0 + f - 1, 1).Value = gFName(f)
-        ws.Cells(fr0 + f - 1, 2).Value = "炉"
     Next f
     secP = fr0 + gNF + 1          ' 炉と品番の間は1行あける
     r = secP + 1
@@ -1004,19 +1010,28 @@ Private Function DrawMonth() As Boolean
                 clash = False
                 For a = 1 To nh - 1
                     For b = a + 1 To nh
-                        If Overlap(hit(a), hit(b)) Then clash = True
+                        If Not (IsDone(hit(a)) And IsDone(hit(b))) Then
+                            If Overlap(hit(a), hit(b)) Then clash = True
+                        End If
                     Next b
                 Next a
-                ' 停止期間に入っている予約があれば赤
+                ' 停止期間に入っている予約（完了は除く）があれば赤
                 For a = 1 To nh
-                    For b = 1 To gNSt
-                        If gStF(b) = f And gSd(hit(a)) < gStE(b) - EPS And gStS(b) < gEd(hit(a)) - EPS Then clash = True
-                    Next b
+                    If Not IsDone(hit(a)) Then
+                        For b = 1 To gNSt
+                            If gStF(b) = f And gSd(hit(a)) < gStE(b) - EPS And gStS(b) < gEd(hit(a)) - EPS Then clash = True
+                        Next b
+                    End If
+                Next a
+                ' その日の予約がすべて完了なら灰色
+                allDone = True
+                For a = 1 To nh
+                    If Not IsDone(hit(a)) Then allDone = False
                 Next a
                 With ws.Cells(fr0 + f - 1, c)
                     .Value = txt
                     .Interior.Pattern = xlSolid
-                    .Interior.Color = FurnColor(hit(1))
+                    If allDone Then .Interior.Color = CLR_DONE Else .Interior.Color = FurnColor(hit(1))
                     If clash Then
                         .Interior.Color = RGB(255, 0, 0)
                         .Font.Color = RGB(255, 255, 255)
@@ -1033,14 +1048,14 @@ Private Function DrawMonth() As Boolean
             If gS(i) >= 0 And nm <> "" And gS(i) < de And gE(i) > ds Then
                 With ws.Cells(pRow(nm), c)
                     late = False
-                    If IsDateV(gV(i, C_DUE)) Then late = (gEd(i) > DueEnd(i) + EPS)
-                    txt = NzStr(gV(i, C_PROC))
+                    If IsDateV(gV(i, C_DUE)) And Not IsDone(i) Then late = (gEd(i) > DueEnd(i) + EPS)
+                    txt = DonePrefix(i) & NzStr(gV(i, C_PROC))
                     If .Value <> "" Then
                         If InStr(1, "/" & .Value & "/", "/" & txt & "/") = 0 Then txt = .Value & "/" & txt Else txt = .Value
                     End If
                     .Value = txt
                     .Interior.Pattern = xlSolid
-                    .Interior.Color = FurnColor(i)
+                    .Interior.Color = BarColor(i)
                     If late Then
                         .Font.Color = RGB(192, 0, 0)
                         .Font.Bold = True
@@ -1151,19 +1166,22 @@ Private Sub AssignJigLanes(ByVal s0 As Long, ByVal nC As Long, ByRef jN() As Lon
     Next j
 End Sub
 
-' 品番の行の B 列：予約の件数と、一番早い納期
+' 品番の行の B 列：予約の全件数・未完の件数と、未完の中で一番早い納期
 Private Function PartNote(ByVal nm As String) As String
-    Dim i As Long, n As Long, due As Double
+    Dim i As Long, n As Long, nOpen As Long, due As Double
     due = 0
     For i = 1 To gN
         If NzStr(gV(i, C_PART)) = nm Then
             n = n + 1
-            If IsDateV(gV(i, C_DUE)) Then
-                If due = 0 Or CDbl(CDate(gV(i, C_DUE))) < due Then due = CDbl(CDate(gV(i, C_DUE)))
+            If Not IsDone(i) Then
+                nOpen = nOpen + 1
+                If IsDateV(gV(i, C_DUE)) Then
+                    If due = 0 Or CDbl(CDate(gV(i, C_DUE))) < due Then due = CDbl(CDate(gV(i, C_DUE)))
+                End If
             End If
         End If
     Next i
-    PartNote = n & "件"
+    PartNote = "全" & n & "件・未完" & nOpen & "件"
     If due > 0 Then PartNote = PartNote & " 納期" & Format(CDate(due), "m/d")
 End Function
 
@@ -1209,6 +1227,20 @@ Private Function FurnColor(ByVal i As Long) As Long
     If FurnColor < 0 Then FurnColor = RowColor(i)
 End Function
 
+' 完了した予約か（完了の列が空欄でなければ完了）
+Private Function IsDone(ByVal i As Long) As Boolean
+    IsDone = (NzStr(gV(i, C_DONE)) <> "")
+End Function
+
+Private Function DonePrefix(ByVal i As Long) As String
+    If IsDone(i) Then DonePrefix = "済 "
+End Function
+
+' 炉の行・品番の行の帯の色（完了なら灰色）
+Private Function BarColor(ByVal i As Long) As Long
+    If IsDone(i) Then BarColor = CLR_DONE Else BarColor = FurnColor(i)
+End Function
+
 ' 治具の行の色：治具に色を塗っていればその色、なければ炉の色
 Private Function JigColor(ByVal i As Long) As Long
     JigColor = -1
@@ -1236,7 +1268,8 @@ End Function
 '==========================================================
 ' カレンダー入力（日付のセルをダブルクリック）
 '   各シートの Worksheet_BeforeDoubleClick から呼ぶ（build.ps1 が入れる）
-'   対象：予約の納期・開始（開始は時刻も）、設定の休日一覧、ガント系の表示開始日
+'   対象：予定の納期・開始（開始は時刻も）、設定の休日一覧、ガント系の表示開始日
+'         予定の完了の列はカレンダーではなく「済」を入れる・消す
 '   戻り値 True = 処理した（通常のセル編集はしない）
 '==========================================================
 Public Function OnDateDoubleClick(ByVal ws As Worksheet, ByVal Target As Range) As Boolean
@@ -1251,6 +1284,14 @@ Public Function OnDateDoubleClick(ByVal ws As Worksheet, ByVal Target As Range) 
             kind = 1
         ElseIf c.Column = C_START Then
             kind = 2
+        ElseIf c.Column = C_DONE Then
+            ' 完了：「済」を入れる・消す → チェックと予定表を更新
+            OnDateDoubleClick = True
+            If NzStr(c.Value) = "" Then SetCell c, "済" Else SetCell c, Empty
+            gSpeed = 0
+            n = CheckAll()
+            If n >= 0 Then DrawGantt False
+            Exit Function
         Else
             Exit Function
         End If
