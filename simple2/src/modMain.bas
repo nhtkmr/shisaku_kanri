@@ -207,6 +207,9 @@ Public Function CheckAll(Optional ByVal silent As Boolean = True) As Long
                 End If
             End If
 
+            ' 納期超過（完了していないのに、今日が納期日を過ぎている。開始が空でも出す）
+            If PastDue(i) Then AddMsg msg, "納期超過(未完了)"
+
             If gS(i) < 0 Then
                 If NzStr(gV(i, C_START)) = "" Then
                     AddMsg msg, "開始未入力"
@@ -260,8 +263,8 @@ Public Function CheckAll(Optional ByVal silent As Boolean = True) As Long
                         End If
                     End If
                 End If
-                ' 納期遅れ（終了が納期日の終わりより後）
-                If IsDateV(gV(i, C_DUE)) Then
+                ' 納期遅れ（終了が納期日の終わりより後。納期超過のときはそちらだけ出す）
+                If IsDateV(gV(i, C_DUE)) And Not PastDue(i) Then
                     If gEd(i) > DueEnd(i) + EPS Then AddMsg msg, "納期遅れ"
                 End If
             End If
@@ -735,7 +738,12 @@ Private Function DrawSheet(ByVal sheetName As String, ByVal parts As Boolean) As
                     lbl = "済 " & lbl
                     late = False
                 End If
-                If late Then lbl = lbl & " 納期遅れ"
+                If PastDue(i) Then
+                    lbl = lbl & " 納期超過"
+                    late = True
+                ElseIf late Then
+                    lbl = lbl & " 納期遅れ"
+                End If
                 PaintBar ws, pRow(nm), i, s0, nC, lbl, late, BarColor(i)
             End If
         Next i
@@ -1085,6 +1093,7 @@ Private Function DrawMonth() As Boolean
                 With ws.Cells(pRow(nm), c)
                     late = False
                     If IsDateV(gV(i, C_DUE)) And Not IsDone(i) Then late = (gEd(i) > DueEnd(i) + EPS)
+                    If PastDue(i) Then late = True
                     txt = DonePrefix(i) & NzStr(gV(i, C_PROC))
                     If .Value <> "" Then
                         If InStr(1, "/" & .Value & "/", "/" & txt & "/") = 0 Then txt = .Value & "/" & txt Else txt = .Value
@@ -1244,6 +1253,13 @@ End Sub
 ' 納期日の終わり（翌日 0:00）
 Private Function DueEnd(ByVal i As Long) As Double
     DueEnd = Int(CDbl(CDate(gV(i, C_DUE)))) + 1
+End Function
+
+' 納期超過：完了していない行で、今が納期日の終わり（翌日 0:00）を過ぎている
+Private Function PastDue(ByVal i As Long) As Boolean
+    If IsDone(i) Then Exit Function
+    If Not IsDateV(gV(i, C_DUE)) Then Exit Function
+    PastDue = (CDbl(Now) >= DueEnd(i))
 End Function
 
 Private Function DayHasWork(ByVal s As Long) As Boolean
