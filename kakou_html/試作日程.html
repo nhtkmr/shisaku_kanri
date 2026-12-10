@@ -362,6 +362,10 @@ function compute(){
     if(o.bad) add(o, '設備・ラインが未登録');
     if(o.kindIdx === -2) add(o, '区分が未登録');
     if(o.tl >= 0 && !lineN.get(o.tl)) add(o, 'ラインに設備がない');
+    // 納期超過（完了していないのに、今が納期日の終わり＝翌日 0:00 を過ぎている。開始が空でも出す）
+    const due = parseDT(r.due);
+    const pastDue = due != null && Date.now() >= dayStart(due, 1);
+    if(pastDue) add(o, '納期超過(未完了)');
     if(o.sd == null){
       if(!trim(r.start)) add(o, '開始未入力');
       else if(parseDT(r.start) == null) add(o, '開始が日時でない');
@@ -370,8 +374,8 @@ function compute(){
     if(!isWork(o.sd)) add(o, '時間外');
     stops.forEach(st => { if(stopOverlap(o, st) && stopHits(o, st)) add(o, st.why ? `停止中(${st.why})` : '停止中'); });
     rows.forEach(q => { if(q !== o && overlap(o, q) && shares(o, q)) add(o, `重複(No.${q.no})`); });
-    const due = parseDT(r.due);
-    if(due != null && o.ed > dayStart(due, 1) + EPS) add(o, '納期遅れ');
+    // 納期遅れ（終了が納期日の終わりより後。納期超過のときはそちらだけ出す）
+    if(due != null && !pastDue && o.ed > dayStart(due, 1) + EPS) add(o, '納期遅れ');
   });
 
   R = { err, lineIdx, eqIdx, eqLine, lineN, kindIdx, rows, stops, stopMsg, isWork, uses, stopUses, overlap, stopOverlap,
